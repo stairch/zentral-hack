@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.20.2] - 2027-01-01
+
+### Fixed
+
+- Bug and performance issues
+
 ## [1.20.1] - 2026-10-25
 
 ### Changed
