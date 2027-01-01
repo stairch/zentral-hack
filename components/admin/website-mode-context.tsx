@@ -13,7 +13,7 @@ interface WebsiteModeContextValue {
 
 const WebsiteModeContext = createContext<WebsiteModeContextValue | null>(null)
 
-// The phase header from proxy.ts is cached per instance and can lag behind a switch for a few seconds.
+// The phase header from proxy.ts is cached per instance and can lag behind a switch for up to an hour.
 // Admin UI therefore starts with the header value, then trusts the uncached admin API and its own switches.
 export function WebsiteModeProvider({ children }: { children: React.ReactNode }) {
   const headerPhase = useEventPhase()

@@ -9,6 +9,7 @@ import {
   type EventPhaseConfig
 } from "@/lib/event-phase"
 import { clearEventPhaseCache, getAutomaticPostEventStats } from "@/lib/event-phase-server"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function loadStoredConfig(): Promise<EventPhaseConfig> {
   const result = await query("SELECT value FROM site_settings WHERE key = $1", [EVENT_PHASE_SETTINGS_KEY])
@@ -23,6 +24,7 @@ async function storeConfig(config: EventPhaseConfig) {
     [EVENT_PHASE_SETTINGS_KEY, JSON.stringify(config)]
   )
   clearEventPhaseCache()
+  revalidateHomepage()
 }
 
 async function handleGet() {

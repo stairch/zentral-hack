@@ -1,6 +1,7 @@
 import { query } from "@/lib/db"
 import { successResponse, serverError, validationError, notFoundError } from "@/lib/api"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handleGet() {
   try {
@@ -92,6 +93,7 @@ async function handlePatch(req: AuthenticatedRequest) {
     )
 
     if (result.rows.length === 0) return notFoundError("Sponsor not found")
+    revalidateHomepage()
 
     return successResponse({ sponsor: result.rows[0] })
   } catch (error) {
@@ -115,6 +117,8 @@ async function handlePost(req: AuthenticatedRequest) {
        RETURNING id, company_name, contact_name, email, phone, interested_in, message, status, created_at, logo_url, website_url, logo_size, tier, logo_bg_color, description, description_en, updated_at`,
       [companyName, contactName, email, phone || null, message || null, interestedIn || null]
     )
+
+    revalidateHomepage()
 
     const row = result.rows[0]
     return successResponse({

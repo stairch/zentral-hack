@@ -5,6 +5,7 @@ import { verifyJWT } from "@/lib/auth"
 import { buildCategorySelectClause, getAvailableCategoryColumns } from "@/lib/category-db"
 import { categoryIconMap } from "@/lib/category-config"
 import { normalizeHexColor } from "@/lib/helpers"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 /**
  * PUT /api/categories/[id]
@@ -102,6 +103,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       return new Response(JSON.stringify({ error: "Category not found" }), { status: 404 })
     }
 
+    revalidateHomepage()
     return successResponse({
       category: result.rows[0],
       message: "Category updated successfully"

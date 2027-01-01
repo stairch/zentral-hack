@@ -3,6 +3,7 @@ import { withCategoryPartnerAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { successResponse, validationError, serverError, errorResponse } from "@/lib/api"
 import { adminTeamsFlag } from "@/lib/flags"
 import { isTeamMember, syncParticipantCategoryToTeam, syncTeamChallengeToMembers } from "@/lib/team-access"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handleGet(req: AuthenticatedRequest) {
   try {
@@ -137,6 +138,7 @@ async function handlePost(req: AuthenticatedRequest) {
       await syncParticipantCategoryToTeam(userId, teamCheck.rows[0].category_id)
       await syncTeamChallengeToMembers(teamId, userId)
     }
+    revalidateHomepage()
 
     return successResponse(
       {
@@ -153,6 +155,8 @@ async function handlePost(req: AuthenticatedRequest) {
     )
   } catch (error) {
     console.error("[Team Members] POST Error:", error)
+    // No transaction: earlier statements may already be saved
+    revalidateHomepage()
     return serverError()
   }
 }
@@ -182,6 +186,7 @@ async function handleDelete(req: AuthenticatedRequest) {
     }
 
     await query("DELETE FROM team_members WHERE id = $1 AND team_id = $2", [memberId, teamId])
+    revalidateHomepage()
     return successResponse({ message: "Member removed" })
   } catch (error) {
     console.error("[Team Members] DELETE Error:", error)
@@ -221,12 +226,15 @@ async function handlePut(req: AuthenticatedRequest) {
       "UPDATE team_members SET role = $1 WHERE id = $2 AND team_id = $3 RETURNING id, user_id, role as member_role",
       [role, memberId, teamId]
     )
+    revalidateHomepage()
 
     if (!result.rows[0]) return validationError("Member not found")
 
     return successResponse({ member: result.rows[0] })
   } catch (error) {
     console.error("[Team Members] PUT Error:", error)
+    // No transaction: earlier statements may already be saved
+    revalidateHomepage()
     return serverError()
   }
 }

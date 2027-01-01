@@ -13,16 +13,22 @@ import {
   type PostEventStats
 } from "@/lib/event-phase"
 
-// proxy.ts reads the phase on every request, so keep it in memory for a few seconds per instance
-const CACHE_TTL_MS = 10_000
+// proxy.ts reads the phase on every request, so keep it in memory per instance.
+// clearEventPhaseCache() only reaches the instance it runs on, others can lag behind a switch for up to one TTL.
+const CACHE_TTL_MS = 60 * 60 * 1000
 let cache: { config: EventPhaseConfig; expiresAt: number } | null = null
+
+// Uncached and without fallback, throws on DB errors
+export async function loadEventPhaseConfig(): Promise<EventPhaseConfig> {
+  const result = await query("SELECT value FROM site_settings WHERE key = $1", [EVENT_PHASE_SETTINGS_KEY])
+  return parseEventPhaseConfig(result.rows[0]?.value)
+}
 
 export async function getEventPhaseConfig(): Promise<EventPhaseConfig> {
   if (cache && cache.expiresAt > Date.now()) return cache.config
 
   try {
-    const result = await query("SELECT value FROM site_settings WHERE key = $1", [EVENT_PHASE_SETTINGS_KEY])
-    const config = parseEventPhaseConfig(result.rows[0]?.value)
+    const config = await loadEventPhaseConfig()
     cache = { config, expiresAt: Date.now() + CACHE_TTL_MS }
     return config
   } catch (error) {

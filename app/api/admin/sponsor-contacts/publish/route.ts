@@ -3,6 +3,7 @@ import { del } from "@vercel/blob"
 import { successResponse, serverError, validationError, notFoundError } from "@/lib/api"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { isValidHex, isValidUrl } from "@/lib/helpers"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handlePost(req: AuthenticatedRequest) {
   try {
@@ -84,6 +85,7 @@ async function handlePost(req: AuthenticatedRequest) {
     )
 
     if (result.rows.length === 0) return notFoundError("Sponsor not found")
+    revalidateHomepage()
 
     return successResponse({ sponsor: result.rows[0] })
   } catch (error) {

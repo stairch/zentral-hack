@@ -1,6 +1,8 @@
 import { query } from "@/lib/db"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { successResponse, serverError, validationError } from "@/lib/api"
+import { EVENT_PHASE_SETTINGS_KEY } from "@/lib/event-phase"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handleGet() {
   try {
@@ -24,6 +26,7 @@ async function handlePut(req: AuthenticatedRequest) {
        ON CONFLICT (key) DO UPDATE SET value = $2::jsonb, updated_at = NOW()`,
       [key, JSON.stringify(value)]
     )
+    if (key === EVENT_PHASE_SETTINGS_KEY) revalidateHomepage()
 
     return successResponse({ message: "Setting saved" })
   } catch {
