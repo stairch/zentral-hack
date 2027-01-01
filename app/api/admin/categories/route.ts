@@ -4,6 +4,7 @@ import { successResponse, validationError, serverError } from "@/lib/api"
 import { buildCategorySelectClause, getAvailableCategoryColumns } from "@/lib/category-db"
 import { categoryIconMap } from "@/lib/category-config"
 import { normalizeHexColor } from "@/lib/helpers"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 export async function GET() {
   try {
@@ -91,6 +92,7 @@ async function postHandler(req: AuthenticatedRequest) {
       values
     )
 
+    revalidateHomepage()
     return successResponse({ category: result.rows[0] })
   } catch (error) {
     console.error("Category create error:", error)
@@ -331,6 +333,7 @@ async function putHandler(req: AuthenticatedRequest) {
       return validationError("Category not found")
     }
 
+    revalidateHomepage()
     return successResponse({ category: result.rows[0] })
   } catch (error) {
     console.error("Category update error:", error)

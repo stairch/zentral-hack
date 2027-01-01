@@ -2,6 +2,7 @@ import { query, getClient } from "@/lib/db"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { successResponse, validationError, serverError } from "@/lib/api"
 import { getRankingCategories } from "@/lib/event-phase-server"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handleGet() {
   try {
@@ -46,6 +47,7 @@ async function handlePut(req: AuthenticatedRequest) {
       ])
     }
     await client.query("COMMIT")
+    revalidateHomepage()
 
     return successResponse({ ranked_team_ids: teamIds })
   } catch (error) {

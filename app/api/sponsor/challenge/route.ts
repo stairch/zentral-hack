@@ -8,6 +8,7 @@ import {
   type SponsorChallengeData,
   type SponsorChallengeRecord
 } from "@/lib/sponsor-challenge"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -301,6 +302,7 @@ export const PUT = withSponsorAuth(async (req: AuthenticatedRequest) => {
 
       return validationError("Sponsor challenge migration is not applied yet")
     }
+    revalidateHomepage()
 
     return successResponse({
       challenge: {

@@ -7,7 +7,6 @@ export async function GET() {
       `SELECT
          id,
          company_name,
-         status,
          logo_url,
          website_url,
          logo_size,
@@ -17,6 +16,7 @@ export async function GET() {
          description_en,
          updated_at
        FROM sponsor_contacts
+       WHERE status = 'published' AND logo_url IS NOT NULL AND logo_url <> ''
        ORDER BY created_at ASC`
     )
 

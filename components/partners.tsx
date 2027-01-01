@@ -16,7 +16,6 @@ import { cn } from "@/lib/utils"
 interface Sponsor {
   id: string
   company_name: string
-  status: string
   logo_url: string | null
   website_url: string | null
   logo_size: string | null
@@ -347,9 +346,7 @@ export function Partners() {
   const sponsorsByPackage = sponsorPackageItems.map((pkg, tierIndex) => ({
     package: pkg,
     tierIndex,
-    sponsors: sponsors
-      .filter((s) => s.tier === pkg.id && s.status === "published" && s.logo_url)
-      .map(mapSponsor)
+    sponsors: sponsors.filter((s) => s.tier === pkg.id && s.logo_url).map(mapSponsor)
   }))
 
   const tiersWithSponsors = sponsorsByPackage.filter(({ sponsors }) => sponsors.length > 0)

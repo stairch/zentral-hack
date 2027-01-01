@@ -3,6 +3,7 @@ import { withCategoryPartnerAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { successResponse, validationError, serverError, errorResponse } from "@/lib/api"
 import { adminTeamsFlag } from "@/lib/flags"
 import { syncTeamChallengeToMembers } from "@/lib/team-access"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function handleGet(req: AuthenticatedRequest) {
   try {
@@ -85,6 +86,7 @@ async function handlePost(req: AuthenticatedRequest) {
       "INSERT INTO teams (name, description, category_id, challenge_id, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, description, category_id, challenge_id, created_at",
       [name, description || null, categoryId, resolvedChallenge.challengeId, req.user?.userId ?? null]
     )
+    revalidateHomepage()
 
     return successResponse(
       {
@@ -137,12 +139,15 @@ async function handlePut(req: AuthenticatedRequest) {
         [name, description || null, id]
       )
     }
+    revalidateHomepage()
 
     if (!result.rows[0]) return validationError("Team not found")
 
     return successResponse({ team: result.rows[0] })
   } catch (error) {
     console.error("[Teams] PUT Error:", error)
+    // No transaction: earlier statements may already be saved
+    revalidateHomepage()
     return serverError()
   }
 }
@@ -168,7 +173,9 @@ async function handleDelete(req: AuthenticatedRequest) {
       }
     }
 
+    // Cascades to members and rankings
     await query("DELETE FROM teams WHERE id = $1", [teamId])
+    revalidateHomepage()
     return successResponse({ message: "Team deleted" })
   } catch (error) {
     console.error("[Teams] DELETE Error:", error)

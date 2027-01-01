@@ -2,6 +2,7 @@ import { query } from "@/lib/db"
 import { withCategoryPartnerAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { successResponse, serverError, validationError } from "@/lib/api"
 import { sponsorNamesSql } from "@/lib/sponsor-challenge"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 type QueryValue = string | number | boolean | null | string[]
 
@@ -131,6 +132,7 @@ async function handlePut(req: AuthenticatedRequest) {
     values.push(String(id))
 
     await query(`UPDATE sponsor_challenges SET ${fields.join(", ")} WHERE id = $${values.length}`, values)
+    revalidateHomepage()
     return successResponse({ message: "Challenge updated" })
   } catch (error) {
     console.error("[Admin Challenges] PUT Error:", error)
@@ -153,7 +155,9 @@ async function handleDelete(req: AuthenticatedRequest) {
       if (check.rows.length === 0) return validationError("Challenge not found in your category")
     }
 
+    // Cascades to the winner photo and resets the challenge of its teams
     await query("DELETE FROM sponsor_challenges WHERE id = $1", [id])
+    revalidateHomepage()
     return successResponse({ message: "Challenge deleted" })
   } catch (error) {
     console.error("[Admin Challenges] DELETE Error:", error)

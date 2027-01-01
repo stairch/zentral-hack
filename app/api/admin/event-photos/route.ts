@@ -5,6 +5,7 @@ import { successResponse, validationError, serverError } from "@/lib/api"
 import { verifyUploadedBlob } from "@/lib/blob-upload"
 import { EVENT_PHOTO_UPLOAD_FOLDER } from "@/lib/file-upload"
 import { compressEventPhoto } from "@/lib/event-photo-processing"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 
 async function deleteBlob(blobUrl: string | undefined) {
   try {
@@ -85,10 +86,13 @@ async function handlePost(req: AuthenticatedRequest) {
       "INSERT INTO event_photos (image_url, thumbnail_url, caption, display_order, uploaded_by, category_id, challenge_id) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, caption, display_order, created_at",
       [full.url, thumbnail.url, caption, nextOrder, req.user?.userId ?? null, categoryId, challengeId]
     )
+    revalidateHomepage()
 
     return successResponse({ photo: result.rows[0] }, 201)
   } catch (error) {
     console.error("[Event Photos] POST Error:", error)
+    // No transaction: earlier statements may already be saved
+    revalidateHomepage()
     return serverError()
   } finally {
     await deleteBlob(originalUrl ?? undefined)
@@ -108,6 +112,7 @@ async function handleDelete(req: AuthenticatedRequest) {
     await deleteBlob(result.rows[0].thumbnail_url)
 
     await query("DELETE FROM event_photos WHERE id = $1", [id])
+    revalidateHomepage()
     return successResponse({ message: "Photo deleted" })
   } catch (error) {
     console.error("[Event Photos] DELETE Error:", error)
@@ -133,6 +138,7 @@ async function handlePatch(req: AuthenticatedRequest) {
        WHERE event_photos.id = ordered.id AND event_photos.category_id IS NULL`,
       [orderedIds]
     )
+    revalidateHomepage()
     return successResponse({ message: "Photos reordered" })
   } catch (error) {
     console.error("[Event Photos] PATCH Error:", error)

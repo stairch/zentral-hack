@@ -757,23 +757,14 @@ export function SponsorChallengeEditor({
     }
   }
 
-  // Sponsor list for the "visible on website" selector; sourced from the public sponsor list.
+  // Sponsor list for the "visible on website" selector; confirmed sponsors are not part of the public list.
   useEffect(() => {
     let cancelled = false
-    fetch("/api/sponsors", { credentials: "include" })
+    fetch("/api/sponsor/sponsors", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data) return
-        const list = (data.data?.sponsors || []) as Array<{
-          id: string
-          company_name: string
-          status: string
-        }>
-        setSponsors(
-          list
-            .filter((s) => s.status === "confirmed" || s.status === "published")
-            .map((s) => ({ id: s.id, company_name: s.company_name }))
-        )
+        setSponsors((data.data?.sponsors || []) as SponsorOption[])
       })
       .catch(() => {})
     return () => {
