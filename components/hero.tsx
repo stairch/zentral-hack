@@ -44,7 +44,6 @@ const copy = {
 interface Sponsor {
   id: string
   company_name: string
-  status: string
   logo_url: string | null
   website_url: string | null
   logo_size: string | null
@@ -351,7 +350,7 @@ export function Hero() {
   packages.slice(0, 3).forEach((pkg, tierIndex) => {
     sponsorsByTier.set(
       tierIndex,
-      sponsors.filter((s) => s.tier === pkg.id && s.status === "published" && s.logo_url)
+      sponsors.filter((s) => s.tier === pkg.id && s.logo_url)
     )
   })
 
@@ -362,8 +361,7 @@ export function Hero() {
     if (heroEnabled && heroSponsorSettings) {
       return heroSponsorSettings.slots.map((slot) => {
         if (!slot.sponsorId) return null
-        const sponsor =
-          sponsors.find((s) => s.id === slot.sponsorId && s.status === "published" && s.logo_url) ?? null
+        const sponsor = sponsors.find((s) => s.id === slot.sponsorId && s.logo_url) ?? null
         if (!sponsor) return null
         return { ...sponsor, logo_size: String(slot.size) }
       })
