@@ -1,8 +1,14 @@
+import { connection } from "next/server"
 import { query } from "@/lib/db"
 import { successResponse } from "@/lib/api"
+import { getHomepageConfig } from "@/lib/homepage-cache"
+import { editionOfPhase } from "@/lib/partner-content"
 
+/** GET /api/sponsors - published sponsors of the event the homepage is about */
 export async function GET() {
+  await connection()
   try {
+    const { phase, partner } = await getHomepageConfig()
     const result = await query(
       `SELECT
          id,
@@ -16,8 +22,9 @@ export async function GET() {
          description_en,
          updated_at
        FROM sponsor_contacts
-       WHERE status = 'published' AND logo_url IS NOT NULL AND logo_url <> ''
-       ORDER BY created_at ASC`
+       WHERE status = 'published' AND logo_url IS NOT NULL AND logo_url <> '' AND edition = $1
+       ORDER BY created_at ASC`,
+      [editionOfPhase(phase, partner.hero.eventDate)]
     )
 
     if (result.rows.length > 0) {

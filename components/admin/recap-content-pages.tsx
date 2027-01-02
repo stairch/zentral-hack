@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,6 +18,7 @@ import {
   DEFAULT_EVENT_PHASE,
   POST_EVENT_STAT_KEYS,
   parseEventPhaseConfig,
+  type EventPhase,
   type EventPhaseConfig,
   type LocalizedText,
   type PostEventStats
@@ -73,9 +74,10 @@ const copy = {
 } as const
 
 type Copy = (typeof copy)[keyof typeof copy]
-type RecapSection = Exclude<keyof EventPhaseConfig, "phase">
+type ConfigSection = Exclude<keyof EventPhaseConfig, "phase">
+type RecapSection = Exclude<ConfigSection, "partner">
 
-function LocalizedField({
+export function LocalizedField({
   id,
   label,
   value,
@@ -88,7 +90,7 @@ function LocalizedField({
   value: LocalizedText
   onChange: (value: LocalizedText) => void
   multiline?: boolean
-  text: Copy
+  text: { german: string; english: string }
 }) {
   const Field = multiline ? Textarea : Input
   return (
@@ -113,8 +115,11 @@ function LocalizedField({
   )
 }
 
-// Loads and saves one section of the recap config. The other sections and the phase are sent back as stored.
-function useRecapSection<K extends RecapSection>(section: K, text: Copy) {
+// Loads and saves one section of the event phase config. The other sections and the phase are sent back as stored.
+export function useConfigSection<K extends ConfigSection>(
+  section: K,
+  text: { loadError: string; saveError: string; saveSuccess: string }
+) {
   const [draft, setDraft] = useState<EventPhaseConfig[K]>(DEFAULT_EVENT_PHASE[section])
   const [savedConfig, setSavedConfig] = useState<EventPhaseConfig>(DEFAULT_EVENT_PHASE)
   const [autoStats, setAutoStats] = useState<PostEventStats | null>(null)
@@ -170,16 +175,20 @@ function useRecapSection<K extends RecapSection>(section: K, text: Copy) {
   return { draft, update, autoStats, loading, saving, dirty, save }
 }
 
-function RecapPageLayout({
-  section,
+export function ConfigPageLayout({
+  heading,
+  subtitle,
+  shownIn,
   text,
   state,
   children,
   extra
 }: {
-  section: RecapSection
-  text: Copy
-  state: Pick<ReturnType<typeof useRecapSection>, "loading" | "saving" | "dirty" | "save">
+  heading: string
+  subtitle: string
+  shownIn: EventPhase
+  text: { save: string; unsaved: string }
+  state: Pick<ReturnType<typeof useConfigSection>, "loading" | "saving" | "dirty" | "save">
   children: ReactNode
   // Content with its own save logic, rendered below the form
   extra?: ReactNode
@@ -187,10 +196,10 @@ function RecapPageLayout({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-bold">{text[section].heading}</h1>
-        <p className="text-muted-foreground mt-2">{text[section].subtitle}</p>
+        <h1 className="font-display text-3xl font-bold">{heading}</h1>
+        <p className="text-muted-foreground mt-2">{subtitle}</p>
       </div>
-      <ContentVisibilityNotice shownIn="post" />
+      <ContentVisibilityNotice shownIn={shownIn} />
 
       {state.loading ? (
         <div className="flex justify-center py-8">
@@ -220,6 +229,17 @@ function RecapPageLayout({
   )
 }
 
+function RecapPageLayout({
+  section,
+  ...props
+}: Omit<ComponentProps<typeof ConfigPageLayout>, "heading" | "subtitle" | "shownIn" | "text"> & {
+  section: RecapSection
+  text: Copy
+}) {
+  const { heading, subtitle } = props.text[section]
+  return <ConfigPageLayout heading={heading} subtitle={subtitle} shownIn="post" {...props} />
+}
+
 function SectionEnabledSwitch({
   id,
   checked,
@@ -242,7 +262,7 @@ function SectionEnabledSwitch({
 export function RecapHeroPage() {
   const { language } = useLanguage()
   const text = copy[language]
-  const state = useRecapSection("hero", text)
+  const state = useConfigSection("hero", text)
   const { draft, update } = state
 
   return (
@@ -283,7 +303,7 @@ export function RecapHeroPage() {
 export function RecapStatsPage() {
   const { language } = useLanguage()
   const text = copy[language]
-  const state = useRecapSection("stats", text)
+  const state = useConfigSection("stats", text)
   const { draft, update, autoStats } = state
 
   const handleStatChange = (key: (typeof POST_EVENT_STAT_KEYS)[number], value: string) => {
@@ -316,7 +336,7 @@ export function RecapStatsPage() {
 export function RecapLeaderboardPage() {
   const { language } = useLanguage()
   const text = copy[language]
-  const state = useRecapSection("leaderboard", text)
+  const state = useConfigSection("leaderboard", text)
   const { draft, update } = state
 
   return (
@@ -356,7 +376,7 @@ export function RecapLeaderboardPage() {
 export function RecapGalleryPage() {
   const { language } = useLanguage()
   const text = copy[language]
-  const state = useRecapSection("gallery", text)
+  const state = useConfigSection("gallery", text)
   const { draft, update } = state
 
   return (
@@ -389,7 +409,7 @@ export function RecapGalleryPage() {
 export function RecapClosingPage() {
   const { language } = useLanguage()
   const text = copy[language]
-  const state = useRecapSection("cta", text)
+  const state = useConfigSection("cta", text)
   const { draft, update } = state
 
   return (

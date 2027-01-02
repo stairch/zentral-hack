@@ -355,7 +355,9 @@ export function Hero() {
   })
 
   const heroEnabled =
-    !!heroSponsorSettings?.slots?.some((s) => s.sponsorId) && heroSponsorSettings.slots.length === 3
+    // Sponsors of an earlier event may still be selected, they are no longer in the list
+    !!heroSponsorSettings?.slots?.some((slot) => sponsors.some((s) => s.id === slot.sponsorId)) &&
+    heroSponsorSettings.slots.length === 3
 
   const slotSponsors: (Sponsor | null)[] = (() => {
     if (heroEnabled && heroSponsorSettings) {

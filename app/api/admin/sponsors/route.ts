@@ -1,6 +1,7 @@
 import { query } from "@/lib/db"
 import { successResponse, serverError, validationError } from "@/lib/api"
 import { withAdminAuth, type AuthenticatedRequest } from "@/lib/middleware"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 import { normalizeHexColor } from "@/lib/helpers"
 import { type SponsorPackagePriceStatus } from "@/lib/sponsorship-packages"
 
@@ -154,6 +155,7 @@ export const POST = withAdminAuth(async (req: AuthenticatedRequest) => {
       ]
     )
 
+    revalidateHomepage()
     return successResponse({ package: result.rows[0] }, 201)
   } catch (error) {
     console.error("[Admin Sponsors] POST error:", error)
@@ -246,6 +248,7 @@ export const PUT = withAdminAuth(async (req: AuthenticatedRequest) => {
       return validationError("Sponsorpaket nicht gefunden")
     }
 
+    revalidateHomepage()
     return successResponse({ package: result.rows[0] })
   } catch (error) {
     console.error("[Admin Sponsors] PUT error:", error)
@@ -264,6 +267,7 @@ export const DELETE = withAdminAuth(async (req: AuthenticatedRequest) => {
 
     await query("DELETE FROM sponsor_packages WHERE id = $1::uuid", [id])
 
+    revalidateHomepage()
     return successResponse({ message: "Sponsorpaket gelöscht" })
   } catch (error) {
     console.error("[Admin Sponsors] DELETE error:", error)

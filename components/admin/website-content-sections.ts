@@ -4,6 +4,8 @@ import {
   HelpCircle,
   Image,
   Images,
+  MountainSnow,
+  Handshake,
   Megaphone,
   Sparkles,
   TriangleAlert,
@@ -12,9 +14,10 @@ import {
 } from "lucide-react"
 import type { EventPhase, LocalizedText } from "@/lib/event-phase"
 
-// Admin-facing names of the website modes. Internally they stay the event phases "live" and "post".
+// Admin-facing names of the website modes. Internally they are the event phases "live", "partner" and "post".
 export const WEBSITE_MODE_LABELS: Record<EventPhase, LocalizedText> = {
   live: { de: "Live", en: "Live" },
+  partner: { de: "Partnersuche", en: "Partner search" },
   post: { de: "Rückblick", en: "Recap" }
 }
 
@@ -64,6 +67,39 @@ export const LIVE_CONTENT_SECTIONS: WebsiteContentSection[] = [
     label: { de: "Alert Banner", en: "Alert Banner" },
     icon: TriangleAlert,
     permissionKey: "alert-banner"
+  }
+]
+
+// Content of the partner search homepage, stored in the event phase config like the recap.
+// Packages and sponsors are edited in the CRM, so they link there.
+export const PARTNER_CONTENT_SECTIONS: WebsiteContentSection[] = [
+  {
+    id: "partner-hero",
+    href: "/admin/partner/hero",
+    label: { de: "Hero", en: "Hero" },
+    icon: Sparkles,
+    permissionKey: "event-phase"
+  },
+  {
+    id: "partner-journey",
+    href: "/admin/partner/journey",
+    label: { de: "Aufstieg", en: "Climb" },
+    icon: MountainSnow,
+    permissionKey: "event-phase"
+  },
+  {
+    id: "partner-photos",
+    href: "/admin/partner/photos",
+    label: { de: "Fotos", en: "Photos" },
+    icon: Images,
+    permissionKey: "event-phase"
+  },
+  {
+    id: "partner-closing",
+    href: "/admin/partner/closing",
+    label: { de: "Pakete & Kontakt", en: "Packages & contact" },
+    icon: Handshake,
+    permissionKey: "event-phase"
   }
 ]
 

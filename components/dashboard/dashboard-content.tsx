@@ -105,7 +105,6 @@ interface DashboardData {
     file_path: string
     created_at: string
   }>
-  sponsorChallenge: SponsorChallengeRecord | null
   categoryChangeEnabled: boolean
 }
 
@@ -551,28 +550,17 @@ export function DashboardContent({ showChallenges }: DashboardContentProps) {
   const team = data?.team
   const categoryDocuments = data?.categoryDocuments || []
   const globalDocuments = data?.globalDocuments || []
-  const sponsorChallenge = data?.sponsorChallenge || null
   const isAdmin = user?.role === "admin"
-  const isSponsor = user?.role === "sponsor"
   const isCategoryPartner = user?.role === "category_partner"
-  const isChallengeManager = isSponsor || isAdmin || isCategoryPartner
+  const isChallengeManager = isAdmin || isCategoryPartner
   const showChallengeTab = isChallengeManager
   const showTeamTab = !isChallengeManager
-  const sponsorCategoryName =
-    registration?.category?.name || profile?.category_slug?.replace(/-/g, " ") || t.yourCategory
   const selectedChallengeCategory = challengeCategories.find(
     (category) => category.id === selectedChallengeCategoryId
   )
-  const challengeCategoryName =
-    isAdmin || isCategoryPartner ? selectedChallengeCategory?.name || t.category : sponsorCategoryName
-  const challengeCategorySlug =
-    isAdmin || isCategoryPartner
-      ? selectedChallengeCategory?.slug || "regional-impact"
-      : registration?.category?.slug || profile?.category_slug || "regional-impact"
-  const challengeCategoryId =
-    isAdmin || isCategoryPartner
-      ? selectedChallengeCategoryId || undefined
-      : registration?.category?.id || profile?.category_id || undefined
+  const challengeCategoryName = selectedChallengeCategory?.name || t.category
+  const challengeCategorySlug = selectedChallengeCategory?.slug || "regional-impact"
+  const challengeCategoryId = selectedChallengeCategoryId || undefined
   const dashboardCategoryName =
     registration?.category?.name || (showTeamTab ? null : profile?.category_slug?.replace(/-/g, " ")) || null
   const categoryLabel = dashboardCategoryName || t.categoryMissing
@@ -964,10 +952,8 @@ export function DashboardContent({ showChallenges }: DashboardContentProps) {
                       categoryName={challengeCategoryName}
                       categorySlug={challengeCategorySlug}
                       categoryId={challengeCategoryId}
-                      initialChallenge={isAdmin || isCategoryPartner ? adminChallenge : sponsorChallenge}
-                      onSaved={(challenge) => {
-                        if (isAdmin || isCategoryPartner) setAdminChallenge(challenge)
-                      }}
+                      initialChallenge={adminChallenge}
+                      onSaved={setAdminChallenge}
                     />
                   )}
                 </div>

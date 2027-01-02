@@ -29,7 +29,8 @@ async function storeConfig(config: EventPhaseConfig) {
 
 async function handleGet() {
   try {
-    const [config, autoStats] = await Promise.all([loadStoredConfig(), getAutomaticPostEventStats()])
+    const config = await loadStoredConfig()
+    const autoStats = await getAutomaticPostEventStats(config)
     return successResponse({ config, autoStats })
   } catch (error) {
     console.error("[Event Phase] GET Error:", error)

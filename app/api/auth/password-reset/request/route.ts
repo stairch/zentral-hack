@@ -3,6 +3,7 @@ import { query } from "@/lib/db"
 import { successResponse, serverError } from "@/lib/api"
 import { sendPasswordReset2FACodeEmail } from "@/lib/transactional-emails"
 import { createAccountActionChallenge } from "@/lib/account-actions"
+import { canSignInNow } from "@/lib/event-phase-server"
 import { createRateLimiter } from "@/lib/rate-limit"
 import { emailSchema } from "@/lib/validation"
 
@@ -25,9 +26,9 @@ export async function POST(request: NextRequest) {
     }
 
     const email = parsed.data
-    const result = await query("SELECT id FROM users WHERE email = $1 AND is_active = true", [email])
+    const result = await query("SELECT id, role FROM users WHERE email = $1 AND is_active = true", [email])
 
-    if (result.rows.length > 0) {
+    if (result.rows.length > 0 && (await canSignInNow(result.rows[0].role))) {
       try {
         const challenge = await createAccountActionChallenge({
           userId: result.rows[0].id,

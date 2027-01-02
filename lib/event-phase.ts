@@ -1,9 +1,21 @@
+import { DEFAULT_PARTNER_CONTENT, parsePartnerContent, type PartnerContent } from "@/lib/partner-content"
+
 // Admin-managed event phase, stored as a single JSON value in site_settings.
-// "live" covers the time before and during the event, "post" locks the platform and shows the recap landing page.
+// "live" covers the time before and during the event. "partner" (partner search for the next edition) and
+// "post" (recap) each show their own landing page and lock the platform.
 export const EVENT_PHASE_SETTINGS_KEY = "event_phase"
 
-export const EVENT_PHASES = ["live", "post"] as const
+export const EVENT_PHASES = ["live", "partner", "post"] as const
 export type EventPhase = (typeof EVENT_PHASES)[number]
+
+export function parseEventPhase(value: unknown): EventPhase {
+  return EVENT_PHASES.includes(value as EventPhase) ? (value as EventPhase) : "live"
+}
+
+// Outside of the live phase only selected roles can sign in, see canSignIn()
+export function isPlatformLocked(phase: EventPhase): boolean {
+  return phase !== "live"
+}
 
 export interface LocalizedText {
   de: string
@@ -104,6 +116,7 @@ export interface EventPhaseConfig {
     heading: LocalizedText
     description: LocalizedText
   }
+  partner: PartnerContent
 }
 
 export const DEFAULT_EVENT_PHASE: EventPhaseConfig = {
@@ -141,7 +154,8 @@ export const DEFAULT_EVENT_PHASE: EventPhaseConfig = {
       de: "Willst du erfahren, wenn die Anmeldung für die nächste Austragung öffnet? Folge uns, damit du es nicht verpasst.",
       en: "Want to know when registration for the next edition opens? Follow us so you don't miss it."
     }
-  }
+  },
+  partner: DEFAULT_PARTNER_CONTENT
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -170,7 +184,7 @@ export function parseEventPhaseConfig(value: unknown): EventPhaseConfig {
   const defaults = DEFAULT_EVENT_PHASE
 
   return {
-    phase: EVENT_PHASES.includes(raw.phase as EventPhase) ? (raw.phase as EventPhase) : defaults.phase,
+    phase: parseEventPhase(raw.phase),
     hero: {
       date: parseText(hero.date, defaults.hero.date),
       heading: parseText(hero.heading, defaults.hero.heading),
@@ -196,7 +210,8 @@ export function parseEventPhaseConfig(value: unknown): EventPhaseConfig {
     cta: {
       heading: parseText(cta.heading, defaults.cta.heading),
       description: parseText(cta.description, defaults.cta.description)
-    }
+    },
+    partner: parsePartnerContent(raw.partner)
   }
 }
 
@@ -205,13 +220,17 @@ export function localize(text: LocalizedText, language: "de" | "en"): string {
   return language === "en" ? text.en || text.de : text.de || text.en
 }
 
-// Response shown by the API while the platform is locked after the event
+// Response shown by the API while the platform is locked, in the partner and the recap phase
 export const POST_EVENT_LOCKED_ERROR = "Zentral Hack 2026 is over. The platform is closed."
 
-const POST_EVENT_SIGN_IN_ROLES = ["admin", "category_partner"]
+// Sponsors follow their request in the profile, so they keep access while partners are being searched
+const SIGN_IN_ROLES: Record<Exclude<EventPhase, "live">, string[]> = {
+  partner: ["admin", "category_partner", "sponsor"],
+  post: ["admin", "category_partner"]
+}
 
-export function canSignInAfterEvent(role: string | undefined): boolean {
-  return !!role && POST_EVENT_SIGN_IN_ROLES.includes(role)
+export function canSignIn(role: string | undefined, phase: EventPhase): boolean {
+  return phase === "live" || (!!role && SIGN_IN_ROLES[phase].includes(role))
 }
 
 // Request header set by proxy.ts so server components can read the phase without another query

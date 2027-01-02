@@ -1,14 +1,26 @@
 import { query } from "@/lib/db"
 import { del } from "@vercel/blob"
-import { successResponse, serverError, validationError, notFoundError } from "@/lib/api"
+import { errorResponse, successResponse, serverError, validationError, notFoundError } from "@/lib/api"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
 import { isValidHex, isValidUrl } from "@/lib/helpers"
 import { revalidateHomepage } from "@/lib/homepage-cache"
+import { notifySponsor } from "@/lib/sponsor-account"
 
 async function handlePost(req: AuthenticatedRequest) {
   try {
     const body = await req.json()
-    const { id, logoUrl, websiteUrl, logoBgColor, logoSize, tier, description, descriptionEn } = body
+    const {
+      id,
+      logoUrl,
+      websiteUrl,
+      logoBgColor,
+      logoSize,
+      tier,
+      description,
+      descriptionEn,
+      edition,
+      updatedAt
+    } = body
 
     if (!id) return validationError("Sponsor ID required")
     if (!logoUrl) return validationError("Sponsor logo URL required")
@@ -17,8 +29,28 @@ async function handlePost(req: AuthenticatedRequest) {
     if (!logoSize) return validationError("Sponsor logo size required")
     if (!tier) return validationError("Sponsor tier required")
 
+    if (edition !== undefined && !(Number.isInteger(edition) && edition >= 2026 && edition <= 2100)) {
+      return validationError("Invalid sponsor edition")
+    }
+
+    const existing = await query(
+      `SELECT logo_url, updated_at, status = 'published' OR EXISTS (
+         SELECT 1 FROM sponsor_contact_status_history h WHERE h.sponsor_contact_id = sc.id AND h.status = 'published'
+       ) AS was_published
+       FROM sponsor_contacts sc WHERE id = $1`,
+      [String(id)]
+    )
+
+    // Sponsors edit their details and logo themselves. Publishing what an outdated page shows would overwrite them.
+    const savedAt = new Date(existing.rows[0]?.updated_at).getTime()
+    if (updatedAt && savedAt > new Date(updatedAt).getTime()) {
+      return errorResponse(
+        "Der Sponsor hat seine Angaben inzwischen geändert. Bitte die Seite neu laden und nochmals prüfen.",
+        409
+      )
+    }
+
     // Delete existing blob if a logo already exists and differs from current logo
-    const existing = await query(`SELECT logo_url FROM sponsor_contacts WHERE id = $1`, [String(id)])
     const oldUrl = existing.rows[0]?.logo_url
     if (oldUrl && oldUrl !== logoUrl) {
       try {
@@ -75,6 +107,12 @@ async function handlePost(req: AuthenticatedRequest) {
     values.push(descriptionEn || null)
     idx++
 
+    if (edition !== undefined) {
+      fields.push("edition = $" + idx)
+      values.push(edition)
+      idx++
+    }
+
     fields.push("status = 'published'")
     fields.push("updated_at = NOW()")
     values.push(id)
@@ -87,7 +125,10 @@ async function handlePost(req: AuthenticatedRequest) {
     if (result.rows.length === 0) return notFoundError("Sponsor not found")
     revalidateHomepage()
 
-    return successResponse({ sponsor: result.rows[0] })
+    const sponsor = result.rows[0]
+    const emailSent = existing.rows[0].was_published ? null : await notifySponsor("published", sponsor)
+
+    return successResponse({ sponsor, emailSent })
   } catch (error) {
     console.error("[Admin Sponsors Publish] POST Error:", error)
     return serverError()

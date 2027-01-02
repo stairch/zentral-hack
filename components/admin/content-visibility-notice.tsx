@@ -15,10 +15,12 @@ const copy = {
     visibleIn: {
       live: "Live-Modus ist aktiv. Änderungen sind sofort auf der Startseite sichtbar.",
       post: "Rückblick-Modus ist aktiv. Änderungen sind sofort auf der Startseite sichtbar.",
-      both: "Wird im Live- und im Rückblick-Modus angezeigt. Änderungen sind sofort auf der Startseite sichtbar."
+      partner: "Partnersuche-Modus ist aktiv. Änderungen sind sofort auf der Startseite sichtbar.",
+      all: "Wird in allen Modi angezeigt. Änderungen sind sofort auf der Startseite sichtbar."
     },
     hiddenUntil: {
       live: "Erscheint, sobald der Live-Modus wieder aktiv ist.",
+      partner: "Erscheint, sobald der Partnersuche-Modus aktiv ist.",
       post: "Erscheint, sobald der Rückblick-Modus aktiv ist."
     },
     link: "Website-Modus verwalten"
@@ -29,10 +31,12 @@ const copy = {
     visibleIn: {
       live: "Live mode is active. Changes are visible on the homepage immediately.",
       post: "Recap mode is active. Changes are visible on the homepage immediately.",
-      both: "Shown in live and recap mode. Changes are visible on the homepage immediately."
+      partner: "Partner search mode is active. Changes are visible on the homepage immediately.",
+      all: "Shown in all modes. Changes are visible on the homepage immediately."
     },
     hiddenUntil: {
       live: "Appears as soon as live mode is active again.",
+      partner: "Appears as soon as partner search mode is active.",
       post: "Appears as soon as recap mode is active."
     },
     link: "Manage website mode"
@@ -45,17 +49,17 @@ export function ContentVisibilityNotice({
   shownIn,
   className
 }: {
-  shownIn: EventPhase | "both"
+  shownIn: EventPhase | "all"
   className?: string
 }) {
   const { language } = useLanguage()
   const { phase } = useWebsiteMode()
   const text = copy[language]
 
-  const visible = shownIn === "both" || shownIn === phase
+  const visible = shownIn === "all" || shownIn === phase
   const Icon = visible ? Eye : EyeOff
   const message = visible
-    ? text.visibleIn[shownIn === "both" ? "both" : phase]
+    ? text.visibleIn[shownIn === "all" ? "all" : phase]
     : text.hiddenUntil[shownIn as EventPhase]
 
   return (

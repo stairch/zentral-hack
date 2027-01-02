@@ -20,6 +20,9 @@ import {
 import { Badge } from "@/components/ui/badge"
 import ColorPicker from "../ui/color-picker"
 import {
+  CalendarDays,
+  KeyRound,
+  Receipt,
   ChevronDown,
   Edit2,
   Loader2,
@@ -81,7 +84,16 @@ type SponsorContact = {
   logo_bg_color: string | null
   description: string | null
   description_en: string | null
+  // Year of the hackathon the sponsor belongs to
+  edition: number
   updated_at: number
+  // Maintained by the sponsor in the profile, missing right after the team created or changed a contact
+  contact_function?: string | null
+  billing_address?: string | null
+  billing_email?: string | null
+  billing_reference?: string | null
+  account_email?: string | null
+  account_verified?: boolean | null
 }
 
 interface EditForm {
@@ -125,7 +137,11 @@ interface PublishFormData {
   tier: string
   description: string
   descriptionEn: string
+  edition: number
 }
+
+// The first edition with sponsors up to next year
+const EDITIONS = Array.from({ length: new Date().getFullYear() + 2 - 2026 }, (_, index) => 2026 + index)
 
 type HeroSlot = { sponsorId: string | null; size: number }
 
@@ -173,7 +189,18 @@ const copy = {
     },
     requestLabels: {
       contactPerson: "Ansprechperson",
-      interestedIn: "Interessiert an"
+      interestedIn: "Interessiert an",
+      billing: "Rechnung",
+      billingReference: "Referenz",
+      account: "Sponsor-Konto",
+      accountUnverified: "Profil noch nicht eingerichtet",
+      edition: "Austragung"
+    },
+    statusDialog: {
+      confirmed: { title: "Partnerschaft bestätigen?", action: "Bestätigen" },
+      rejected: { title: "Anfrage ablehnen?", action: "Ablehnen" },
+      description: (company: string, email: string) => `${company} erhält eine E-Mail an ${email}.`,
+      cancel: "Abbrechen"
     },
     packageDialog: {
       createTitle: "Sponsorpaket erstellen",
@@ -218,6 +245,10 @@ const copy = {
       resetButton: "Zurücksetzen",
       logoSizeLabel: "Logo-Grösse",
       packageLabel: "Sponsorpaket",
+      editionLabel: "Austragung",
+      editionHint:
+        "Live-Startseite und Rückblick zeigen nur die Sponsoren ihrer Austragung, die Partnersuche zeigt frühere getrennt.",
+      emailHint: (email: string) => `Beim ersten Veröffentlichen erhält ${email} eine E-Mail.`,
       previewLabel: "Vorschau",
       cancelButton: "Abbrechen",
       publishButton: "Veröffentlichen",
@@ -225,6 +256,7 @@ const copy = {
       previewLogoAlt: "Logo-Vorschau"
     },
     validation: {
+      packageRequired: "Bitte ein Paket auswählen.",
       logoUrlRequired: "Logo URL ist erforderlich",
       invalidUrl: "Ungültige URL"
     },
@@ -238,6 +270,8 @@ const copy = {
       packageSaveFailed: "Fehler beim Speichern",
       packageDeleteFailed: "Fehler beim Löschen",
       sponsorUpdateFailed: "Fehler beim Aktualisieren der Sponsor-Anfrage",
+      sponsorEmailFailed: (email: string) =>
+        `Gespeichert, aber die E-Mail an ${email} konnte nicht gesendet werden.`,
       sponsorPublishFailed: "Fehler beim Veröffentlichen des Sponsors",
       logoUploadFailed: "Logo-Upload fehlgeschlagen",
       createSponsorFailed: "Fehler beim Erstellen des Sponsors"
@@ -248,6 +282,7 @@ const copy = {
       packageDeleted: "Sponsorpaket gelöscht",
       sponsorSavedUpdate: "Sponsor-Anfrage aktualisiert",
       sponsorPublish: "Sponsor veröffentlicht",
+      emailSent: (email: string) => `E-Mail an ${email} gesendet`,
       logoUploadSuccess: "Logo hochgeladen",
       createSponsor: "Sponsor hinzugefügt"
     },
@@ -322,7 +357,18 @@ const copy = {
     },
     requestLabels: {
       contactPerson: "Contact person",
-      interestedIn: "Interested in"
+      interestedIn: "Interested in",
+      billing: "Invoice",
+      billingReference: "Reference",
+      account: "Sponsor account",
+      accountUnverified: "profile not set up yet",
+      edition: "Edition"
+    },
+    statusDialog: {
+      confirmed: { title: "Confirm partnership?", action: "Confirm" },
+      rejected: { title: "Reject request?", action: "Reject" },
+      description: (company: string, email: string) => `${company} gets an email at ${email}.`,
+      cancel: "Cancel"
     },
     packageDialog: {
       createTitle: "Create sponsor package",
@@ -367,6 +413,10 @@ const copy = {
       resetButton: "Reset",
       logoSizeLabel: "Logo size",
       packageLabel: "Sponsor package",
+      editionLabel: "Edition",
+      editionHint:
+        "The live homepage and the recap only show the sponsors of their edition, the partner search lists earlier ones separately.",
+      emailHint: (email: string) => `${email} gets an email when the logo is published for the first time.`,
       previewLabel: "Preview",
       cancelButton: "Cancel",
       publishButton: "Publish",
@@ -374,6 +424,7 @@ const copy = {
       previewLogoAlt: "Logo preview"
     },
     validation: {
+      packageRequired: "Please select a package.",
       logoUrlRequired: "Logo URL is required",
       invalidUrl: "Invalid URL"
     },
@@ -387,6 +438,7 @@ const copy = {
       packageSaveFailed: "Error while saving",
       packageDeleteFailed: "Error while deleting",
       sponsorUpdateFailed: "Error while updating sponsor inquiry",
+      sponsorEmailFailed: (email: string) => `Saved, but the email to ${email} could not be sent.`,
       sponsorPublishFailed: "Error while publishing sponsor",
       logoUploadFailed: "Logo upload failed",
       createSponsorFailed: "Error while creating sponsor"
@@ -397,6 +449,7 @@ const copy = {
       packageDeleted: "Sponsor package deleted",
       sponsorSavedUpdate: "Sponsor contact updated",
       sponsorPublish: "Sponsor contact published",
+      emailSent: (email: string) => `Email sent to ${email}`,
       logoUploadSuccess: "Logo uploaded",
       createSponsor: "Sponsor added"
     },
@@ -649,7 +702,7 @@ function PublishDialog({
   contact: SponsorContact
   packages: SponsorPackage[]
   publishedSponsors: SponsorContact[]
-  onPublish: (id: string, data: PublishFormData) => Promise<void>
+  onPublish: (id: string, data: PublishFormData) => Promise<boolean>
 }) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -665,7 +718,8 @@ function PublishDialog({
     logoSize: 50,
     tier: contact.interested_in || "",
     description: "",
-    descriptionEn: ""
+    descriptionEn: "",
+    edition: contact.edition
   })
   const { language } = useLanguage()
   const text = copy[language]
@@ -687,7 +741,9 @@ function PublishDialog({
   const othersInTier = useMemo(
     () =>
       publishedSponsors
-        .filter((s) => s.tier === form.tier && s.id !== contact.id && s.logo_url)
+        .filter(
+          (s) => s.tier === form.tier && s.edition === form.edition && s.id !== contact.id && s.logo_url
+        )
         .map((s) => ({
           logo: srcWithVersion(`/api/sponsor-logo?id=${s.id}`, s.updated_at),
           name: s.company_name,
@@ -696,7 +752,7 @@ function PublishDialog({
           description:
             language === "en" ? (s.description_en ?? s.description) : (s.description ?? s.description_en)
         })),
-    [publishedSponsors, form.tier, contact.id, language]
+    [publishedSponsors, form.tier, form.edition, contact.id, language]
   )
 
   useEffect(() => {
@@ -708,7 +764,8 @@ function PublishDialog({
         logoSize: contact.logo_size ?? 50,
         tier: contact.tier || contact.interested_in || "",
         description: contact.description || "",
-        descriptionEn: contact.description_en || ""
+        descriptionEn: contact.description_en || "",
+        edition: contact.edition
       })
       setIsUnsavedLogo(false)
       if (contact.logo_url) {
@@ -785,6 +842,7 @@ function PublishDialog({
     if (form.websiteUrl && !isValidUrl(form.websiteUrl)) {
       newErrors.websiteUrl = text.validation.invalidUrl
     }
+    if (!packages.some((pkg) => pkg.id === form.tier)) newErrors.tier = text.validation.packageRequired
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -793,7 +851,7 @@ function PublishDialog({
     if (!validate()) return
     setLoading(true)
     try {
-      await onPublish(contact.id, form)
+      if (!(await onPublish(contact.id, form))) return
       setIsUnsavedLogo(false)
       setOpen(false)
     } finally {
@@ -955,8 +1013,13 @@ function PublishDialog({
 
               <div className="flex flex-col gap-1.5">
                 <Label>{text.publishDialog.packageLabel}</Label>
-                <Select value={form.tier} onValueChange={(v) => setForm((f) => ({ ...f, tier: v }))}>
-                  <SelectTrigger>
+                <Select
+                  value={form.tier}
+                  onValueChange={(v) => {
+                    setForm((f) => ({ ...f, tier: v }))
+                    setErrors((err) => ({ ...err, tier: undefined }))
+                  }}>
+                  <SelectTrigger aria-invalid={!!errors.tier}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -967,7 +1030,26 @@ function PublishDialog({
                     ))}
                   </SelectContent>
                 </Select>
+                {errors.tier && <p className="text-destructive text-xs">{errors.tier}</p>}
               </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="edition">{text.publishDialog.editionLabel}</Label>
+              <Select
+                value={String(form.edition)}
+                onValueChange={(v) => setForm((f) => ({ ...f, edition: Number(v) }))}>
+                <SelectTrigger id="edition">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {EDITIONS.map((year) => (
+                    <SelectItem key={year} value={String(year)}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-muted-foreground text-xs">{text.publishDialog.editionHint}</p>
             </div>
             {/* Grid Preview */}
             {previewUrl && (
@@ -994,6 +1076,7 @@ function PublishDialog({
             )}
           </div>
 
+          <p className="text-muted-foreground text-xs">{text.publishDialog.emailHint(contact.email)}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)}>
               {text.publishDialog.cancelButton}
@@ -1016,6 +1099,10 @@ export function AdminSponsorsPage() {
   const [saving, setSaving] = useState(false)
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState<EditForm>(emptyForm)
+  const [statusChange, setStatusChange] = useState<{
+    contact: SponsorContact
+    status: "confirmed" | "rejected"
+  } | null>(null)
   const [deletePackageId, setDeletePackageId] = useState<string | null>(null)
   const [deletingPackage, setDeletingPackage] = useState(false)
   const [heroSlots, setHeroSlots] = useState<HeroSlot[]>([
@@ -1260,6 +1347,12 @@ export function AdminSponsorsPage() {
     }
   }
 
+  // null = no email was needed
+  const showEmailResult = (emailSent: boolean | null, email: string) => {
+    if (emailSent) toast.success(text.success.emailSent(email))
+    else if (emailSent === false) toast.error(text.errors.sponsorEmailFailed(email))
+  }
+
   const handleContactStatusUpdate = async (id: string, status: string) => {
     try {
       const res = await fetch(`/api/admin/sponsor-contacts`, {
@@ -1274,9 +1367,12 @@ export function AdminSponsorsPage() {
         throw new Error(error.error || text.errors.sponsorUpdateFailed)
       }
 
-      setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, status } : c)))
+      // The whole entry, the sponsor may have changed details or logo since this page was loaded
+      const { sponsor, emailSent } = (await res.json()).data
+      setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ...sponsor } : c)))
       window.dispatchEvent(new Event("sponsor-contacts-changed"))
       toast.success(text.success.sponsorSavedUpdate)
+      showEmailResult(emailSent, sponsor.email)
     } catch (err) {
       console.error(err)
       toast.error(err instanceof Error ? err.message : text.errors.sponsorUpdateFailed)
@@ -1300,7 +1396,7 @@ export function AdminSponsorsPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...data })
+        body: JSON.stringify({ id, ...data, updatedAt: contacts.find((c) => c.id === id)?.updated_at })
       })
 
       if (!res.ok) {
@@ -1312,9 +1408,12 @@ export function AdminSponsorsPage() {
       setContacts((prev) => prev.map((c) => (c.id === id ? { ...c, ...resData.data?.sponsor } : c)))
       window.dispatchEvent(new Event("sponsor-contacts-changed"))
       toast.success(text.success.sponsorPublish)
+      showEmailResult(resData.data?.emailSent, resData.data?.sponsor?.email)
+      return true
     } catch (err) {
       console.error(err)
       toast.error(err instanceof Error ? err.message : text.errors.sponsorPublishFailed)
+      return false
     }
   }
 
@@ -1464,7 +1563,7 @@ export function AdminSponsorsPage() {
                         <SelectItem value="none">{text.heroSettings.noSponsor}</SelectItem>
                         {publishedSponsors.map((s) => (
                           <SelectItem key={s.id} value={s.id}>
-                            {s.company_name}
+                            {s.company_name} ({s.edition})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -1577,7 +1676,10 @@ export function AdminSponsorsPage() {
                         <div className="flex items-center gap-1.5">
                           <User className="h-3 w-3 shrink-0" />
                           <span className="sr-only">{text.requestLabels.contactPerson}:</span>
-                          <span>{contact.contact_name}</span>
+                          <span>
+                            {contact.contact_name}
+                            {contact.contact_function && `, ${contact.contact_function}`}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <Mail className="h-3 w-3 shrink-0" />
@@ -1594,6 +1696,49 @@ export function AdminSponsorsPage() {
                             <span>{contact.phone}</span>
                           </div>
                         )}
+                        {contact.website_url && (
+                          <div className="flex items-center gap-1.5">
+                            <Globe className="h-3 w-3 shrink-0" />
+                            <a
+                              href={contact.website_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-foreground truncate underline-offset-2 hover:underline">
+                              {contact.website_url}
+                            </a>
+                          </div>
+                        )}
+                        {contact.account_email && (
+                          <div className="flex items-center gap-1.5">
+                            <KeyRound className="h-3 w-3 shrink-0" />
+                            <span>
+                              {text.requestLabels.account}: {contact.account_email}
+                              {!contact.account_verified && ` (${text.requestLabels.accountUnverified})`}
+                            </span>
+                          </div>
+                        )}
+                        {(contact.billing_address || contact.billing_email || contact.billing_reference) && (
+                          <div className="flex items-start gap-1.5">
+                            <Receipt className="mt-0.5 h-3 w-3 shrink-0" />
+                            <span className="break-words whitespace-pre-line">
+                              {text.requestLabels.billing}:{" "}
+                              {[
+                                contact.billing_address,
+                                contact.billing_email,
+                                contact.billing_reference &&
+                                  `${text.requestLabels.billingReference}: ${contact.billing_reference}`
+                              ]
+                                .filter(Boolean)
+                                .join("\n")}
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1.5">
+                          <CalendarDays className="h-3 w-3 shrink-0" />
+                          <span>
+                            {text.requestLabels.edition}: {contact.edition}
+                          </span>
+                        </div>
                         {contact.interested_in && (
                           <div className="mt-2 flex items-center gap-1.5">
                             <Tag className="h-3 w-3 shrink-0" />
@@ -1628,7 +1773,12 @@ export function AdminSponsorsPage() {
                           {contact.status != "published" && (
                             <Select
                               value={contact.status}
-                              onValueChange={(v) => handleContactStatusUpdate(contact.id, v)}>
+                              onValueChange={(v) => {
+                                // These two email the sponsor, so ask first
+                                if (v === "confirmed" || v === "rejected") {
+                                  setStatusChange({ contact, status: v })
+                                } else void handleContactStatusUpdate(contact.id, v)
+                              }}>
                               <SelectTrigger className="h-7 w-auto gap-1 text-xs">
                                 <SelectValue />
                               </SelectTrigger>
@@ -1822,6 +1972,23 @@ export function AdminSponsorsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!statusChange}
+        onOpenChange={(open) => !open && setStatusChange(null)}
+        title={statusChange ? text.statusDialog[statusChange.status].title : ""}
+        description={
+          statusChange
+            ? text.statusDialog.description(statusChange.contact.company_name, statusChange.contact.email)
+            : ""
+        }
+        confirmLabel={statusChange ? text.statusDialog[statusChange.status].action : ""}
+        cancelLabel={text.statusDialog.cancel}
+        confirmVariant={statusChange?.status === "rejected" ? "destructive" : "default"}
+        onConfirm={() =>
+          statusChange && void handleContactStatusUpdate(statusChange.contact.id, statusChange.status)
+        }
+      />
 
       <ConfirmDialog
         open={!!deletePackageId}

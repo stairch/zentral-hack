@@ -5,6 +5,7 @@ import { motion, useInView } from "framer-motion"
 import { SponsorshipModal } from "./sponsorship-modal"
 import { useLanguage } from "@/lib/language-context"
 import { useEventPhase } from "@/lib/event-phase-context"
+import { isPlatformLocked } from "@/lib/event-phase"
 import { Emails } from "@/lib/constants"
 import { getSponsorPackageByLanguage } from "@/lib/sponsorship-packages"
 import { type SponsorPackage } from "@/lib/sponsorship-packages"
@@ -292,7 +293,7 @@ export function Partners() {
   const [sponsorPackageItems, setSponsorPackageItems] = useState<SponsorPackage[]>([])
   const { language } = useLanguage()
   // Sponsorship requests are closed after the event, only the sponsor logos stay
-  const isPostEvent = useEventPhase() === "post"
+  const isLocked = isPlatformLocked(useEventPhase())
 
   useEffect(() => {
     const fetchSponsorPackages = async () => {
@@ -425,7 +426,7 @@ export function Partners() {
             })}
           </div>
 
-          {!isPostEvent && (
+          {!isLocked && (
             <>
               {/* Sponsor Tiers */}
               <div className="mx-auto max-w-5xl">
@@ -477,7 +478,7 @@ export function Partners() {
       </section>
 
       {/* Sponsorship Modal */}
-      {!isPostEvent && (
+      {!isLocked && (
         <SponsorshipModal
           isOpen={sponsorshipModalOpen}
           onClose={() => setSponsorshipModalOpen(false)}

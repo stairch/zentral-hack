@@ -1,8 +1,12 @@
-import { NextResponse } from "next/server"
+import { NextRequest } from "next/server"
 import { query } from "@/lib/db"
-import { successResponse } from "@/lib/api"
-import { sendNewSponsorEmail } from "@/lib/transactional-emails"
-import { Emails } from "@/lib/constants"
+import { serverError, successResponse, validationError } from "@/lib/api"
+import { createRateLimiter } from "@/lib/rate-limit"
+import { notifyTeamAboutRequest, saveSponsorRequest } from "@/lib/sponsor-account"
+import { sponsorRequestSchema, type SponsorRequestResult } from "@/lib/sponsor-request"
+import { getError } from "@/lib/validation"
+
+const rateLimiter = createRateLimiter("sponsor")
 
 export async function GET() {
   try {
@@ -53,40 +57,21 @@ export async function GET() {
   }
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    const body = await request.json()
-    const { companyName, contactName, email, phone, message, interestedIn } = body
+    const rateLimitResponse = await rateLimiter(request)
+    if (rateLimitResponse) return rateLimitResponse
 
-    if (!companyName || !contactName || !email) {
-      return NextResponse.json(
-        { error: "Firmenname, Kontaktname und E-Mail sind erforderlich" },
-        { status: 400 }
-      )
-    }
+    const parsed = sponsorRequestSchema.safeParse(await request.json())
+    if (!parsed.success) return validationError(getError(parsed))
 
-    await query(
-      `INSERT INTO sponsor_contacts (company_name, contact_name, email, phone, message, interested_in, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'new')`,
-      [companyName, contactName, email, phone || null, message || null, interestedIn]
-    )
+    const { hasNewAccount } = await saveSponsorRequest(parsed.data)
+    await notifyTeamAboutRequest(parsed.data.companyName)
 
-    const emails: string[] = []
-    if (process.env.NODE_ENV === "production") {
-      emails.push(Emails.sponsoringZentralHack)
-    } else {
-      if (process.env.TEST_EMAIL) {
-        emails.push(process.env.TEST_EMAIL)
-      }
-    }
-
-    if (emails.length > 0) {
-      await sendNewSponsorEmail(emails, companyName)
-    }
-
-    return NextResponse.json({ success: true })
+    const result: SponsorRequestResult = { account: hasNewAccount ? "created" : "exists" }
+    return successResponse(result)
   } catch (error) {
     console.error("Sponsor contact error:", error)
-    return NextResponse.json({ error: "Serverfehler" }, { status: 500 })
+    return serverError("Serverfehler")
   }
 }
