@@ -43,9 +43,11 @@ export async function POST(request: NextRequest) {
 
       // Otherwise unverified account (e.g. previous signup was abandoned)
       // Nobody proved ownership of this address, so we let the new signup through
+      // A sponsor without category comes from an unconfirmed partner request, this signup is for a participant
       const updated = await query(
         `UPDATE users
-         SET password_hash = $1, first_name = $2, last_name = $3, updated_at = NOW()
+         SET password_hash = $1, first_name = $2, last_name = $3, updated_at = NOW(),
+             role = CASE WHEN role = 'sponsor' AND category_id IS NULL THEN 'user' ELSE role END
          WHERE id = $4
          RETURNING id, email, role`,
         [hash, firstName, lastName, existing.rows[0].id]

@@ -1,20 +1,35 @@
 import type { NextRequest } from "next/server"
 import { NextResponse } from "next/server"
 import { verifyJWT } from "@/lib/auth"
-import { EVENT_PHASE_HEADER, POST_EVENT_LOCKED_ERROR, canSignInAfterEvent } from "@/lib/event-phase"
+import {
+  EVENT_PHASE_HEADER,
+  POST_EVENT_LOCKED_ERROR,
+  canSignIn,
+  isPlatformLocked,
+  type EventPhase
+} from "@/lib/event-phase"
 import { getEventPhaseConfig } from "@/lib/event-phase-server"
 
-// Still reachable for everyone after the event, so admins and category admins can sign in and everyone can sign out
+// Still reachable for everyone while the platform is locked, so the remaining roles can sign in and everyone can sign out
 const POST_EVENT_ALLOWED_API = ["/api/auth/login", "/api/auth/2fa/verify", "/api/auth/logout"]
+// The partner phase exists to collect partner requests, and sponsors use their profile meanwhile
+const PARTNER_PHASE_ALLOWED_API = [
+  "/api/sponsor-contact",
+  "/api/sponsor/account",
+  "/api/auth/password-reset/request",
+  "/api/auth/password-reset/confirm"
+]
+const PARTNER_PHASE_ALLOWED_PAGES = ["/dashboard", "/auth/reset-password"]
 // GET endpoints that still write (e.g. confirmation links), locked like any other write
 const POST_EVENT_CLOSED_GET_API = ["/api/newsletter/confirm"]
 // Pages that only make sense while the event is running
 const POST_EVENT_CLOSED_PAGES = ["/dashboard", "/profile", "/auth/reset-password", "/newsletter"]
 const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"]
 
-function isLockedApiRequest(request: NextRequest, pathname: string) {
+function isLockedApiRequest(request: NextRequest, pathname: string, phase: EventPhase) {
   if (!pathname.startsWith("/api/")) return false
   if (POST_EVENT_CLOSED_GET_API.includes(pathname)) return true
+  if (phase === "partner" && PARTNER_PHASE_ALLOWED_API.includes(pathname)) return false
   return !SAFE_METHODS.includes(request.method) && !POST_EVENT_ALLOWED_API.includes(pathname)
 }
 
@@ -32,17 +47,16 @@ export async function proxy(request: NextRequest) {
     : null
   const pathname = request.nextUrl.pathname
   const { phase } = await getEventPhaseConfig()
-  const isPostEvent = phase === "post"
 
   let dropSession = false
   let dropBearer = false
-  if (isPostEvent) {
+  if (isPlatformLocked(phase)) {
     // lib/middleware.ts prefers the Bearer header over the cookie, so check whichever it would use
     const sessionToken = bearer ?? token
-    const keepsSession = !!sessionToken && canSignInAfterEvent(verifyJWT(sessionToken)?.role)
+    const keepsSession = !!sessionToken && canSignIn(verifyJWT(sessionToken)?.role, phase)
 
     if (!keepsSession) {
-      // After the event only admins and category admins keep a session; everyone else is treated as signed out
+      // Roles that may not sign in lose their session and are treated as signed out
       if (token) {
         request.cookies.delete("token")
         token = undefined
@@ -50,13 +64,16 @@ export async function proxy(request: NextRequest) {
       }
       dropBearer = !!bearer
 
-      if (isLockedApiRequest(request, pathname)) {
+      if (isLockedApiRequest(request, pathname, phase)) {
         const locked = NextResponse.json({ success: false, error: POST_EVENT_LOCKED_ERROR }, { status: 403 })
         if (dropSession) locked.cookies.delete("token")
         return withSecurityHeaders(locked)
       }
 
-      if (POST_EVENT_CLOSED_PAGES.some((route) => pathname.startsWith(route))) {
+      const isClosedPage =
+        POST_EVENT_CLOSED_PAGES.some((route) => pathname.startsWith(route)) &&
+        !(phase === "partner" && PARTNER_PHASE_ALLOWED_PAGES.some((route) => pathname.startsWith(route)))
+      if (isClosedPage) {
         const redirect = NextResponse.redirect(new URL("/", request.url))
         if (dropSession) redirect.cookies.delete("token")
         return withSecurityHeaders(redirect)

@@ -44,6 +44,7 @@ import { BrandMark } from "@/components/brand-mark"
 import { WebsiteModeChip } from "@/components/admin/website-mode-chip"
 import {
   LIVE_CONTENT_SECTIONS,
+  PARTNER_CONTENT_SECTIONS,
   RECAP_CONTENT_SECTIONS,
   WEBSITE_MODE_HREF,
   type WebsiteContentSection
@@ -66,6 +67,7 @@ const copy = {
     challengeSubmissions: "Challenge Submissions",
     website: "Website Content",
     liveSection: "Live-Seite",
+    partnerSection: "Partnersuche",
     recapSection: "Rückblick",
     emails: "Emails",
     emailsNotifications: "Benachrichtigungen",
@@ -100,6 +102,7 @@ const copy = {
     challengeSubmissions: "Challenge Submissions",
     website: "Website Content",
     liveSection: "Live site",
+    partnerSection: "Partner search",
     recapSection: "Recap",
     emails: "Emails",
     emailsNotifications: "Notifications",
@@ -275,6 +278,7 @@ export default function AdminSidebarInner({ releasedItems }: AdminSidebarPropsTy
       adminOnly: true,
       children: [
         ...LIVE_CONTENT_SECTIONS.map((item) => toContentNavItem(item, text.liveSection)),
+        ...PARTNER_CONTENT_SECTIONS.map((item) => toContentNavItem(item, text.partnerSection)),
         ...RECAP_CONTENT_SECTIONS.map((item) => toContentNavItem(item, text.recapSection))
       ]
     },

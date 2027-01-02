@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.21.0] - 2027-01-02
+
+### Added
+
+- Partner search as a new website mode with its own homepage, editable in the admin panel
+- Sponsor profile with request status, company details, logo upload and billing address
+- Emails to sponsors when a request is confirmed or rejected and when their logo is first published
+- Edition (year) per sponsor
+- Notice on when registration opens for participants
+
+### Changed
+
+- Sponsorship requests create a sponsor account, the password is set afterwards
+- Recap and live homepage only show the sponsors of their edition
+- Confirming or rejecting a request asks for confirmation first
+- Password reset codes are only sent to accounts that can currently sign in
+
+### Fixed
+
+- Publishing a sponsor without a package failed without a clear message
+
 ## [1.20.2] - 2027-01-01
 
 ### Fixed

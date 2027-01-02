@@ -1,8 +1,10 @@
 import { query } from "@/lib/db"
+import { editionOfPhase } from "@/lib/partner-content"
 import { sponsorNamesSql } from "@/lib/sponsor-challenge"
 import {
   DEFAULT_EVENT_PHASE,
   EVENT_PHASE_SETTINGS_KEY,
+  canSignIn,
   parseEventPhaseConfig,
   rankingGroupKey,
   type AdminRankingCategory,
@@ -15,7 +17,8 @@ import {
 
 // proxy.ts reads the phase on every request, so keep it in memory per instance.
 // clearEventPhaseCache() only reaches the instance it runs on, others can lag behind a switch for up to one TTL.
-const CACHE_TTL_MS = 60 * 60 * 1000
+// Keep it short: until then the other instances still reject what the new phase allows, e.g. partner requests.
+const CACHE_TTL_MS = 60 * 1000
 let cache: { config: EventPhaseConfig; expiresAt: number } | null = null
 
 // Uncached and without fallback, throws on DB errors
@@ -37,15 +40,16 @@ export async function getEventPhaseConfig(): Promise<EventPhaseConfig> {
   }
 }
 
-export async function isPostEventPhase(): Promise<boolean> {
-  return (await getEventPhaseConfig()).phase === "post"
+export async function canSignInNow(role: string): Promise<boolean> {
+  return canSignIn(role, (await getEventPhaseConfig()).phase)
 }
 
 export function clearEventPhaseCache() {
   cache = null
 }
 
-export async function getAutomaticPostEventStats(): Promise<PostEventStats> {
+// Counts the sponsors of the event the recap is about
+export async function getAutomaticPostEventStats(config: EventPhaseConfig): Promise<PostEventStats> {
   const [participantsResult, teamsResult, sponsorsResult] = await Promise.all([
     query(
       `SELECT COUNT(*)::integer AS count
@@ -55,7 +59,9 @@ export async function getAutomaticPostEventStats(): Promise<PostEventStats> {
     ),
     query("SELECT COUNT(*)::integer AS count FROM teams"),
     query(
-      "SELECT COUNT(*)::integer AS count FROM sponsor_contacts WHERE status IN ('confirmed', 'published')"
+      `SELECT COUNT(*)::integer AS count FROM sponsor_contacts
+       WHERE status IN ('confirmed', 'published') AND edition = $1`,
+      [editionOfPhase("post", config.partner.hero.eventDate)]
     )
   ])
 
@@ -186,7 +192,7 @@ function toLeaderboardCategories(categories: AdminRankingCategory[]): Leaderboar
 // Everything the post-event landing page needs, loaded once on the server
 export async function getPostEventData(config: EventPhaseConfig): Promise<PostEventData> {
   const [autoStats, rankingCategories, photosResult] = await Promise.all([
-    getAutomaticPostEventStats(),
+    getAutomaticPostEventStats(config),
     config.leaderboard.enabled ? getRankingCategories() : null,
     config.gallery.enabled
       ? query(

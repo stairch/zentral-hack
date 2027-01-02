@@ -7,7 +7,7 @@ import { LanguageProvider } from "@/lib/language-context"
 import { Toaster } from "@/components/ui/sonner"
 import { ChatWidget } from "@/components/chat/chat-widget"
 import { headers } from "next/headers"
-import { EVENT_PHASE_HEADER, type EventPhase } from "@/lib/event-phase"
+import { EVENT_PHASE_HEADER, parseEventPhase } from "@/lib/event-phase"
 import { EventPhaseProvider } from "@/lib/event-phase-context"
 import "./globals.css"
 
@@ -65,7 +65,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const phase: EventPhase = (await headers()).get(EVENT_PHASE_HEADER) === "post" ? "post" : "live"
+  const phase = parseEventPhase((await headers()).get(EVENT_PHASE_HEADER))
 
   return (
     <html lang="de">
@@ -75,7 +75,7 @@ export default async function RootLayout({
           <EventPhaseProvider phase={phase}>
             <AuthProvider>
               {children}
-              {/* The platform is locked after the event, so there is no one to chat with */}
+              {/* The platform is locked outside of the live phase, so there is no one to chat with */}
               {phase === "live" && <ChatWidget />}
             </AuthProvider>
           </EventPhaseProvider>

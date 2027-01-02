@@ -1,4 +1,5 @@
 import { query } from "@/lib/db"
+import { Emails } from "@/lib/constants"
 import { escapeHtml } from "@/lib/email-render"
 import { getEmailTemplate, type NewsletterTemplateDetail } from "@/lib/resend"
 import nodemailer, { Transporter } from "nodemailer"
@@ -26,6 +27,22 @@ export interface TransactionalEmailDef {
    * critical flows (e.g. 2FA login) working before a template is configured.
    */
   fallbackHtml?: (values: Record<string, string>) => string
+}
+
+const sponsorProfileHtml = (profileUrl: string | undefined) =>
+  profileUrl
+    ? `<p><a href="${escapeHtml(profileUrl)}" style="display: inline-block; padding: 10px 20px; background: #530A5D; color: white; text-decoration: none; border-radius: 5px;">Zum Partnerprofil</a></p>
+    <p style="color: #666; font-size: 12px;">Noch kein Passwort? Wählen Sie beim Login «Passwort vergessen» und geben Sie diese E-Mail-Adresse ein.</p>`
+    : ""
+
+const SPONSOR_EMAIL_FOOTER = `
+    <p>Fragen? Schreiben Sie uns an <a href="mailto:${Emails.sponsoringZentralHack}" style="color: #530A5D;">${Emails.sponsoringZentralHack}</a>.</p>
+    <p>Freundliche Grüsse<br />Ihr Zentral Hack Team</p>`
+
+const SPONSOR_PREVIEW_VALUES = {
+  company_name: "Muster AG",
+  contact_name: "Petra Muster",
+  profile_url: `${PREVIEW_BASE_URL}/dashboard`
 }
 
 export const TRANSACTIONAL_EMAILS: TransactionalEmailDef[] = [
@@ -147,9 +164,65 @@ export const TRANSACTIONAL_EMAILS: TransactionalEmailDef[] = [
     buildText: (values) => `Neue Sponsorenanfrage von ${values.company_name}`,
     fallbackHtml: (values) => `
     <h2>Es wurde eine neue Sponsorenanfrage eingereicht!</h2>
-    <p>Firma: ${values.company_name}</p>
+    <p>Firma: ${escapeHtml(values.company_name ?? "")}</p>
     <p>Siehe weitere Informationen im Admin Panel</p>
     <a href="https://zentralhack.ch/admin/sponsors" style="display: inline-block; padding: 10px 20px; background: #530A5D; color: white; text-decoration: none; border-radius: 5px;">Zum Admin Panel</a>
+  `
+  },
+  {
+    key: "sponsor-confirmed",
+    name: { de: "Sponsor - Partnerschaft bestätigt", en: "Sponsor - Partnership confirmed" },
+    description: {
+      de: "Geht an den Sponsor, sobald seine Anfrage auf «Bestätigt» gesetzt wird.",
+      en: "Sent to the sponsor as soon as the request is set to “Confirmed”."
+    },
+    defaultSubject: "Ihre Partnerschaft mit Zentral Hack ist bestätigt",
+    previewValues: SPONSOR_PREVIEW_VALUES,
+    buildText: (values) =>
+      `Guten Tag ${values.contact_name}. Die Partnerschaft mit ${values.company_name} ist bestätigt. Als Nächstes brauchen wir Ihr Logo, Ihre Website und die Rechnungsadresse. ${values.profile_url ?? ""}`,
+    fallbackHtml: (values) => `
+    <h2>Schön, dass Sie dabei sind!</h2>
+    <p>Guten Tag ${escapeHtml(values.contact_name ?? "")}</p>
+    <p>Die Partnerschaft mit ${escapeHtml(values.company_name ?? "")} ist bestätigt. Als Nächstes brauchen wir Ihr Logo, Ihre Website und die Rechnungsadresse.</p>
+    ${sponsorProfileHtml(values.profile_url)}
+    ${SPONSOR_EMAIL_FOOTER}
+  `
+  },
+  {
+    key: "sponsor-rejected",
+    name: { de: "Sponsor - Absage", en: "Sponsor - Rejection" },
+    description: {
+      de: "Geht an den Sponsor, sobald seine Anfrage auf «Abgelehnt» gesetzt wird.",
+      en: "Sent to the sponsor as soon as the request is set to “Rejected”."
+    },
+    defaultSubject: "Ihre Partneranfrage an Zentral Hack",
+    previewValues: SPONSOR_PREVIEW_VALUES,
+    buildText: (values) =>
+      `Guten Tag ${values.contact_name}. Vielen Dank für die Anfrage von ${values.company_name}. Leider kommt eine Partnerschaft dieses Mal nicht zustande.`,
+    fallbackHtml: (values) => `
+    <h2>Ihre Partneranfrage</h2>
+    <p>Guten Tag ${escapeHtml(values.contact_name ?? "")}</p>
+    <p>Vielen Dank für die Anfrage von ${escapeHtml(values.company_name ?? "")} und Ihr Interesse am Zentral Hack. Leider kommt eine Partnerschaft dieses Mal nicht zustande.</p>
+    ${SPONSOR_EMAIL_FOOTER}
+  `
+  },
+  {
+    key: "sponsor-published",
+    name: { de: "Sponsor - Logo veröffentlicht", en: "Sponsor - Logo published" },
+    description: {
+      de: "Geht an den Sponsor, sobald sein Logo zum ersten Mal auf der Website erscheint.",
+      en: "Sent to the sponsor when the logo appears on the website for the first time."
+    },
+    defaultSubject: "Ihr Logo ist auf der Zentral Hack Website",
+    previewValues: SPONSOR_PREVIEW_VALUES,
+    buildText: (values) =>
+      `Guten Tag ${values.contact_name}. Das Logo von ${values.company_name} ist jetzt auf unserer Website: ${PREVIEW_BASE_URL}`,
+    fallbackHtml: (values) => `
+    <h2>Ihr Logo ist online</h2>
+    <p>Guten Tag ${escapeHtml(values.contact_name ?? "")}</p>
+    <p>Das Logo von ${escapeHtml(values.company_name ?? "")} ist jetzt auf <a href="${PREVIEW_BASE_URL}" style="color: #530A5D;">unserer Website</a> zu sehen. Danke, dass Sie dabei sind!</p>
+    ${sponsorProfileHtml(values.profile_url)}
+    ${SPONSOR_EMAIL_FOOTER}
   `
   }
 ]
@@ -309,6 +382,22 @@ export function sendRegisterConfirmationEmail(
 
 export function sendNewSponsorEmail(to: string[], companyName: string): Promise<void> {
   return sendTransactionalEmail("new-sponsoring-request", { to, values: { company_name: companyName } })
+}
+
+/** Sends the sponsor the result of a request. profileUrl is left out if there is no profile to open. */
+export function sendSponsorStatusEmail(
+  status: "confirmed" | "rejected" | "published",
+  to: string,
+  values: { companyName: string; contactName: string; profileUrl?: string }
+): Promise<void> {
+  return sendTransactionalEmail(`sponsor-${status}`, {
+    to,
+    values: {
+      company_name: values.companyName,
+      contact_name: values.contactName,
+      profile_url: values.profileUrl ?? ""
+    }
+  })
 }
 
 /** Sends a rendered newsletter campaign HTML to a single address via SMTP, for testing before the real Resend send. */

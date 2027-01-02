@@ -102,3 +102,14 @@ export function withSponsorAuth(handler: (req: AuthenticatedRequest) => Promise<
     return handler(req)
   })
 }
+
+// Only the sponsor's own account, unlike withSponsorAuth which also lets admins edit challenges
+export function withSponsorAccountAuth(handler: (req: AuthenticatedRequest) => Promise<NextResponse>) {
+  return withAuth(async (req: AuthenticatedRequest) => {
+    if (req.user?.role !== "sponsor") {
+      return NextResponse.json({ success: false, error: "Sponsor access required" }, { status: 403 })
+    }
+
+    return handler(req)
+  })
+}

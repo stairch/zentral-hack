@@ -9,6 +9,7 @@ import Instagram from "@/assets/icons/instagram.svg"
 import GitHub from "@/assets/icons/github.svg"
 import { Urls } from "@/lib/constants"
 import { useEventPhase } from "@/lib/event-phase-context"
+import { isPlatformLocked } from "@/lib/event-phase"
 
 const footerLinks = {
   event: {
@@ -35,6 +36,20 @@ const footerLinks = {
       { label: "Winners", href: "/#results" },
       { label: "Gallery", href: "/#gallery" },
       { label: "Partners", href: "/#partners" }
+    ]
+  },
+  partner: {
+    de: [
+      { label: "Einblicke", href: "/#insights" },
+      { label: "Pakete", href: "/#packages" },
+      { label: "Partner", href: "/#partners" },
+      { label: "Partner werden", href: "/#contact" }
+    ],
+    en: [
+      { label: "Insights", href: "/#insights" },
+      { label: "Packages", href: "/#packages" },
+      { label: "Partners", href: "/#partners" },
+      { label: "Become a partner", href: "/#contact" }
     ]
   },
   legal: {
@@ -99,9 +114,11 @@ const copy = {
 export function Footer() {
   const { language } = useLanguage()
   const text = copy[language]
-  // Only admins can still sign in after the event, so the login moves from the navigation to the footer
-  const isPostEvent = useEventPhase() === "post"
-  const eventLinks = footerLinks[isPostEvent ? "postEvent" : "event"][language]
+  // Few people can still sign in while the platform is locked, so the footer offers the login as well
+  const phase = useEventPhase()
+  const isLocked = isPlatformLocked(phase)
+  const eventLinks =
+    footerLinks[phase === "live" ? "event" : phase === "partner" ? "partner" : "postEvent"][language]
   const legalLinks = footerLinks.legal[language]
   const supportLinks = footerLinks.support[language]
 
@@ -190,7 +207,7 @@ export function Footer() {
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 md:flex-row">
           <div className="flex items-center gap-4">
             <p className="text-muted-foreground text-sm">{text.rights}</p>
-            {isPostEvent && (
+            {isLocked && (
               <Link
                 href="/auth/login"
                 className="text-xs text-white/40 transition-colors hover:text-white/70">

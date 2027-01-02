@@ -17,9 +17,10 @@ import { POST_EVENT_LOCKED_ERROR } from "@/lib/event-phase"
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  // After the event only admins can sign in, so send them straight to the admin area
-  const isPostEvent = useEventPhase() === "post"
-  const from = searchParams.get("from") || (isPostEvent ? "/admin" : "/dashboard")
+  // Outside of the live phase it is mostly admins who sign in, so send them straight to the admin area.
+  // Everyone without access to it still ends up on the dashboard.
+  const phase = useEventPhase()
+  const from = searchParams.get("from") || (phase === "live" ? "/dashboard" : "/admin")
   const { login, verify2FA, user, isLoading } = useAuth()
   const { language } = useLanguage()
   const [email, setEmail] = useState("")
@@ -57,7 +58,9 @@ function LoginForm() {
       twoFaError: "Fehler bei der 2FA Verifizierung",
       adminOnly:
         "Zentral Hack 2026 ist vorbei. Der Login ist nur noch für Admins und Kategorien-Admins offen.",
-      locked: "Die Plattform ist geschlossen. Nur Admins und Kategorien-Admins können sich noch einloggen."
+      partnerOnly: "Melde dich an, um dein Partnerprofil zu sehen",
+      locked:
+        "Dieses Konto kann sich zurzeit nicht einloggen. Die Plattform ist für Teilnehmende geschlossen."
     },
     en: {
       backHome: "Back to home",
@@ -85,7 +88,8 @@ function LoginForm() {
       twoFaSuccess: "2FA verified successfully",
       twoFaError: "2FA verification failed",
       adminOnly: "Zentral Hack 2026 is over. Sign-in is only open to admins and category admins.",
-      locked: "The platform is closed. Only admins and category admins can still sign in."
+      partnerOnly: "Sign in to see your partner profile",
+      locked: "This account cannot sign in at the moment. The platform is closed for participants."
     }
   }[language]
 
@@ -157,7 +161,9 @@ function LoginForm() {
             <>
               <div className="mb-8 text-center">
                 <h1 className="text-foreground font-display mb-2 text-2xl font-bold">{t.title}</h1>
-                <p className="text-muted-foreground">{isPostEvent ? t.adminOnly : t.subtitle}</p>
+                <p className="text-muted-foreground">
+                  {{ live: t.subtitle, partner: t.partnerOnly, post: t.adminOnly }[phase]}
+                </p>
               </div>
 
               <form onSubmit={handleLogin} className="space-y-6">
@@ -204,13 +210,17 @@ function LoginForm() {
                 </Button>
               </form>
 
-              {!isPostEvent && (
+              {phase !== "post" && (
                 <p className="text-muted-foreground mt-6 text-center text-sm">
-                  {t.noAccount}{" "}
-                  <Link href="/anmeldung" className="font-medium text-[#530A5D] hover:underline">
-                    {t.registerNow}
-                  </Link>
-                  <br />
+                  {phase === "live" && (
+                    <>
+                      {t.noAccount}{" "}
+                      <Link href="/anmeldung" className="font-medium text-[#530A5D] hover:underline">
+                        {t.registerNow}
+                      </Link>
+                      <br />
+                    </>
+                  )}
                   <Link href="/auth/reset-password" className="font-medium text-[#530A5D] hover:underline">
                     {t.forgotPassword}
                   </Link>

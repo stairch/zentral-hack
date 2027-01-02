@@ -9,8 +9,8 @@ import {
   JWTPayload
 } from "@/lib/auth"
 import { successResponse, validationError, serverError, unauthorizedError, errorResponse } from "@/lib/api"
-import { POST_EVENT_LOCKED_ERROR, canSignInAfterEvent } from "@/lib/event-phase"
-import { isPostEventPhase } from "@/lib/event-phase-server"
+import { POST_EVENT_LOCKED_ERROR } from "@/lib/event-phase"
+import { canSignInNow } from "@/lib/event-phase-server"
 import { LoginSchema, validateRequest } from "@/lib/validation"
 import { createRateLimiter } from "@/lib/rate-limit"
 import { sendGeneral2FACodeEmail } from "@/lib/transactional-emails"
@@ -44,7 +44,8 @@ export async function POST(request: NextRequest) {
 
     const user = result.rows[0]
 
-    if (!user.email_verified) {
+    // Sponsors who set their password with "forgot password" get their first code here, entering it verifies the email
+    if (!user.email_verified && user.role !== "sponsor") {
       return unauthorizedError()
     }
 
@@ -57,8 +58,8 @@ export async function POST(request: NextRequest) {
       return unauthorizedError()
     }
 
-    // After the event only admins and category admins may sign in
-    if (!canSignInAfterEvent(user.role) && (await isPostEventPhase())) {
+    // While the platform is locked only some roles may sign in
+    if (!(await canSignInNow(user.role))) {
       return errorResponse(POST_EVENT_LOCKED_ERROR, 403)
     }
 

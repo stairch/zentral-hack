@@ -1,6 +1,7 @@
 import { del } from "@vercel/blob"
 import { query } from "@/lib/db"
 import { withAdminAuth, AuthenticatedRequest } from "@/lib/middleware"
+import { revalidateHomepage } from "@/lib/homepage-cache"
 import { successResponse, serverError, validationError } from "@/lib/api"
 
 type QueryValue = string | number | boolean | null | string[]
@@ -42,6 +43,7 @@ async function handlePost(req: AuthenticatedRequest) {
         Number(sort_order) || 0
       ]
     )
+    revalidateHomepage()
     return successResponse({ logo: result.rows[0] })
   } catch {
     return serverError("Failed to create partner logo")
@@ -101,6 +103,7 @@ async function handlePut(req: AuthenticatedRequest) {
     values.push(String(id))
 
     await query(`UPDATE partner_logos SET ${fields.join(", ")} WHERE id = $${values.length}`, values)
+    revalidateHomepage()
     return successResponse({ message: "Logo updated" })
   } catch {
     return serverError("Failed to update partner logo")
@@ -118,6 +121,7 @@ async function handleDelete(req: AuthenticatedRequest) {
 
     const logoUrl: string | null = result.rows[0].logo_url
     await query("DELETE FROM partner_logos WHERE id = $1", [id])
+    revalidateHomepage()
 
     if (logoUrl?.startsWith("https://")) {
       try {

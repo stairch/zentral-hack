@@ -54,7 +54,7 @@ export function AccountSettings({ onUpdated }: AccountSettingsProps) {
           code: "Bestätigungscode",
           codePlaceholder: "AB12CD",
           confirm: "Bestätigen",
-          codeSentInfo: "Wir haben dir einen Bestätigungscode per E-Mail geschickt.",
+          codeSentInfo: "Der Bestätigungscode ist per E-Mail unterwegs.",
           passwordTitle: "Passwort ändern",
           currentPassword: "Aktuelles Passwort",
           newPassword: "Neues Passwort",
@@ -67,9 +67,11 @@ export function AccountSettings({ onUpdated }: AccountSettingsProps) {
           passwordSpecial: "Neues Passwort muss mindestens ein Sonderzeichen enthalten (!@#$%^&*...)",
           deleteTitle: "Konto löschen",
           deleteWarning:
-            "Durch das Löschen deines Kontos werden alle zugehörigen Daten unwiderruflich gelöscht und du wirst vom Event abgemeldet. Bereits hochgeladene Dokumente bleiben erhalten.",
+            user?.role === "sponsor"
+              ? "Das Konto wird endgültig gelöscht und der Zugang zum Partnerprofil geschlossen. Die Anfrage und die Firmenangaben bleiben bei unserem Team."
+              : "Durch das Löschen deines Kontos werden alle zugehörigen Daten unwiderruflich gelöscht und du wirst vom Event abgemeldet. Bereits hochgeladene Dokumente bleiben erhalten.",
           deleteOpen: "Konto löschen",
-          deleteConfirmLabel: (phrase: string) => `Gib zur Bestätigung „${phrase}“ ein`,
+          deleteConfirmLabel: (phrase: string) => `Zur Bestätigung „${phrase}“ eingeben`,
           deleteConfirmButton: "Konto endgültig löschen",
           cancel: "Abbrechen",
           successUpdate: "Änderung gespeichert",
@@ -100,7 +102,9 @@ export function AccountSettings({ onUpdated }: AccountSettingsProps) {
           passwordSpecial: "New password must include at least one special character (!@#$%^&*...)",
           deleteTitle: "Delete account",
           deleteWarning:
-            "Your account and all associated data will be permanently deleted. Documents you already uploaded are kept.",
+            user?.role === "sponsor"
+              ? "Your account is permanently deleted and you lose access to the partner profile. Our team keeps the request and the company details."
+              : "Your account and all associated data will be permanently deleted. Documents you already uploaded are kept.",
           deleteOpen: "Delete account",
           deleteConfirmLabel: (phrase: string) => `Type "${phrase}" to confirm`,
           deleteConfirmButton: "Delete account permanently",
@@ -112,7 +116,7 @@ export function AccountSettings({ onUpdated }: AccountSettingsProps) {
           successRequest: "Confirmation code sent"
         }
       })[language],
-    [language]
+    [language, user?.role]
   )
 
   const postJson = async (url: string, body: Record<string, unknown>) => {

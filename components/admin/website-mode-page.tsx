@@ -6,14 +6,15 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ArrowRight, Loader2, Lock, Radio } from "lucide-react"
+import { ArrowRight, Handshake, Loader2, Lock, Radio } from "lucide-react"
 import { toast } from "sonner"
 import { useLanguage } from "@/lib/language-context"
 import { cn } from "@/lib/utils"
-import { EVENT_PHASES, parseEventPhaseConfig, type EventPhase } from "@/lib/event-phase"
+import { EVENT_PHASES, isPlatformLocked, parseEventPhaseConfig, type EventPhase } from "@/lib/event-phase"
 import { useWebsiteMode } from "@/components/admin/website-mode-context"
 import {
   LIVE_CONTENT_SECTIONS,
+  PARTNER_CONTENT_SECTIONS,
   RECAP_CONTENT_SECTIONS,
   WEBSITE_MODE_LABELS
 } from "@/components/admin/website-content-sections"
@@ -27,15 +28,27 @@ const copy = {
         description:
           "Normale Startseite mit Anmeldung. Teilnehmende, Partner und Sponsoren können sich einloggen und alles nutzen."
       },
+      partner: {
+        description:
+          "Startseite für die nächste Austragung mit Partnersuche. Anfragen landen wie gewohnt bei den Sponsoren und erstellen ein Sponsor-Konto. Sponsoren, Admins und Kategorien-Admins können sich einloggen, für Teilnehmende ist alles gesperrt."
+      },
       post: {
         description:
           "Rückblick-Startseite. Login, Anmeldung, Uploads und alle anderen Aktionen sind gesperrt, nur Admins und Kategorien-Admins können sich noch einloggen."
       }
     },
     current: "Aktiv",
-    activate: { live: "Live-Modus aktivieren", post: "Rückblick-Modus aktivieren" },
+    activate: {
+      live: "Live-Modus aktivieren",
+      partner: "Partnersuche aktivieren",
+      post: "Rückblick-Modus aktivieren"
+    },
     editContent: "Inhalte bearbeiten",
-    success: { live: "Live-Modus ist aktiv", post: "Rückblick-Modus ist aktiv" },
+    success: {
+      live: "Live-Modus ist aktiv",
+      partner: "Partnersuche ist aktiv",
+      post: "Rückblick-Modus ist aktiv"
+    },
     switchError: "Fehler beim Umschalten",
     confirm: {
       live: {
@@ -43,6 +56,12 @@ const copy = {
         description:
           "Die Startseite zeigt wieder den regulären Inhalt mit Anmeldung. Teilnehmende, Partner und Sponsoren können sich wieder einloggen und alles nutzen.",
         label: "Live aktivieren"
+      },
+      partner: {
+        title: "Partnersuche aktivieren?",
+        description:
+          "Die Startseite zeigt danach die Partnersuche für die nächste Austragung, Partneranfragen sind möglich. Anmeldung, Uploads und alle anderen Aktionen werden für Teilnehmende gesperrt. Alle ausser Sponsoren, Admins und Kategorien-Admins werden ausgeloggt. Das bleibt so, bis du wieder umschaltest.",
+        label: "Sperren und Partnersuche aktivieren"
       },
       post: {
         title: "Rückblick-Modus aktivieren?",
@@ -61,15 +80,27 @@ const copy = {
         description:
           "Regular homepage with registration. Participants, partners and sponsors can sign in and use everything."
       },
+      partner: {
+        description:
+          "Homepage for the next edition with the partner search. Requests arrive in Sponsors as usual and create a sponsor account. Sponsors, admins and category admins can sign in, everything is locked for participants."
+      },
       post: {
         description:
           "Recap homepage. Login, registration, uploads and every other action are locked, only admins and category admins can still sign in."
       }
     },
     current: "Active",
-    activate: { live: "Activate live mode", post: "Activate recap mode" },
+    activate: {
+      live: "Activate live mode",
+      partner: "Activate partner search",
+      post: "Activate recap mode"
+    },
     editContent: "Edit content",
-    success: { live: "Live mode is active", post: "Recap mode is active" },
+    success: {
+      live: "Live mode is active",
+      partner: "Partner search is active",
+      post: "Recap mode is active"
+    },
     switchError: "Failed to switch mode",
     confirm: {
       live: {
@@ -77,6 +108,12 @@ const copy = {
         description:
           "The homepage shows its regular content with registration again. Participants, partners and sponsors can sign in and use everything again.",
         label: "Activate live"
+      },
+      partner: {
+        title: "Activate partner search?",
+        description:
+          "The homepage then shows the partner search for the next edition, partner requests are possible. Registration, uploads and every other action are locked for participants. Everyone except sponsors, admins and category admins is signed out. This stays until you switch again.",
+        label: "Lock and activate partner search"
       },
       post: {
         title: "Activate recap mode?",
@@ -89,8 +126,12 @@ const copy = {
   }
 } as const
 
-const MODE_ICONS = { live: Radio, post: Lock } as const
-const MODE_SECTIONS = { live: LIVE_CONTENT_SECTIONS, post: RECAP_CONTENT_SECTIONS } as const
+const MODE_ICONS = { live: Radio, partner: Handshake, post: Lock } as const
+const MODE_SECTIONS = {
+  live: LIVE_CONTENT_SECTIONS,
+  partner: PARTNER_CONTENT_SECTIONS,
+  post: RECAP_CONTENT_SECTIONS
+} as const
 
 export function WebsiteModePage() {
   const { language } = useLanguage()
@@ -141,7 +182,7 @@ export function WebsiteModePage() {
           <Loader2 className="h-6 w-6 animate-spin" />
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-3">
           {EVENT_PHASES.map((mode) => {
             const active = phase === mode
             const Icon = MODE_ICONS[mode]
@@ -151,7 +192,7 @@ export function WebsiteModePage() {
                 className={cn(
                   "border-2",
                   active
-                    ? mode === "post"
+                    ? isPlatformLocked(mode)
                       ? "border-destructive bg-destructive/10"
                       : "border-violet bg-secondary"
                     : "border-border"
@@ -159,11 +200,15 @@ export function WebsiteModePage() {
                 <CardContent className="flex h-full flex-col gap-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-2 text-lg font-semibold">
-                      <Icon className={cn("h-5 w-5", mode === "post" && active && "text-destructive")} />
+                      <Icon
+                        className={cn("h-5 w-5", isPlatformLocked(mode) && active && "text-destructive")}
+                      />
                       {WEBSITE_MODE_LABELS[mode][language]}
                     </span>
                     {active && (
-                      <Badge variant={mode === "post" ? "destructive" : "default"}>{text.current}</Badge>
+                      <Badge variant={isPlatformLocked(mode) ? "destructive" : "default"}>
+                        {text.current}
+                      </Badge>
                     )}
                   </div>
                   <p className="text-muted-foreground text-sm">{text.modes[mode].description}</p>
@@ -187,7 +232,7 @@ export function WebsiteModePage() {
                     <Button
                       onClick={() => requestSwitch(mode)}
                       disabled={switching}
-                      variant={mode === "post" ? "destructive" : "default"}
+                      variant={isPlatformLocked(mode) ? "destructive" : "default"}
                       className="mt-auto w-fit gap-2">
                       <Icon className="h-4 w-4" />
                       {text.activate[mode]}
@@ -200,14 +245,14 @@ export function WebsiteModePage() {
         </div>
       )}
 
-      {/* Every switch is confirmed, switching to recap locks the platform for everyone but admins and category admins */}
+      {/* Every switch is confirmed, switching to partner search or recap locks the platform for everyone but admins and category admins */}
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={text.confirm[target].title}
         description={text.confirm[target].description}
         confirmLabel={text.confirm[target].label}
-        confirmVariant={target === "post" ? "destructive" : "default"}
+        confirmVariant={isPlatformLocked(target) ? "destructive" : "default"}
         cancelLabel={text.cancel}
         onConfirm={() => void switchMode()}
         loading={switching}

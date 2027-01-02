@@ -41,6 +41,23 @@ const postEventNavItems = {
   ]
 }
 
+const partnerNavItems = {
+  de: [
+    { label: "Einblicke", href: "/#insights" },
+    { label: "Pakete", href: "/#packages" },
+    { label: "Partner", href: "/#partners" },
+    { label: "Partner werden", href: "/#contact" }
+  ],
+  en: [
+    { label: "Insights", href: "/#insights" },
+    { label: "Packages", href: "/#packages" },
+    { label: "Partners", href: "/#partners" },
+    { label: "Become a partner", href: "/#contact" }
+  ]
+}
+
+const navItemsByPhase = { live: navItems, partner: partnerNavItems, post: postEventNavItems }
+
 const copy = {
   de: {
     register: "Registrieren",
@@ -67,9 +84,9 @@ export function Navigation({ showBanners = false }: NavigationProps) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { language, setLanguage } = useLanguage()
   const { user } = useAuth()
-  const isPostEvent = useEventPhase() === "post"
+  const phase = useEventPhase()
   const text = copy[language]
-  const items = (isPostEvent ? postEventNavItems : navItems)[language]
+  const items = navItemsByPhase[phase][language]
 
   useEffect(() => {
     const handleScroll = () => {
@@ -142,13 +159,15 @@ export function Navigation({ showBanners = false }: NavigationProps) {
                   </Button>
                 </Link>
               ) : (
-                !isPostEvent && (
+                phase !== "post" && (
                   <>
-                    <Link href="/anmeldung">
-                      <Button className="bg-violet hover:bg-violet/90 font-semibold text-white">
-                        {text.register}
-                      </Button>
-                    </Link>
+                    {phase === "live" && (
+                      <Link href="/anmeldung">
+                        <Button className="bg-violet hover:bg-violet/90 font-semibold text-white">
+                          {text.register}
+                        </Button>
+                      </Link>
+                    )}
                     <Link href="/auth/login">
                       <Button className="bg-secondary hover:bg-secondary/90 text-foreground/80 font-semibold">
                         {text.login}
@@ -215,15 +234,17 @@ export function Navigation({ showBanners = false }: NavigationProps) {
                     </Button>
                   </Link>
                 ) : (
-                  !isPostEvent && (
+                  phase !== "post" && (
                     <>
-                      <Link href="/anmeldung" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
-                        <Button
-                          size="lg"
-                          className="bg-violet hover:bg-violet/90 w-full font-semibold text-white">
-                          {text.register}
-                        </Button>
-                      </Link>
+                      {phase === "live" && (
+                        <Link href="/anmeldung" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
+                          <Button
+                            size="lg"
+                            className="bg-violet hover:bg-violet/90 w-full font-semibold text-white">
+                            {text.register}
+                          </Button>
+                        </Link>
+                      )}
                       <Link href="/auth/login" onClick={() => setIsMobileMenuOpen(false)} className="w-full">
                         <Button
                           size="lg"

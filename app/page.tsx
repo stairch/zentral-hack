@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Suspense } from "react"
 import { connection } from "next/server"
 import { Navigation } from "@/components/navigation"
@@ -14,7 +15,20 @@ import { LeaderboardSection } from "@/components/leaderboard-section"
 import { EventGallerySection } from "@/components/event-gallery-section"
 import { PostEventCTA } from "@/components/post-event-cta"
 import { EventPhaseProvider } from "@/lib/event-phase-context"
-import { getHomepageConfig, getHomepagePostEventData } from "@/lib/homepage-cache"
+import { PartnerLanding } from "@/components/partner/partner-landing"
+import { getHomepageConfig, getHomepagePartnerData, getHomepagePostEventData } from "@/lib/homepage-cache"
+import { daysUntil } from "@/lib/partner-content"
+
+// The defaults in app/layout.tsx describe the 2026 event
+export async function generateMetadata(): Promise<Metadata> {
+  await connection()
+  const { phase, partner } = await getHomepageConfig()
+  if (phase !== "partner") return {}
+  return {
+    title: `Zentral Hack | ${partner.hero.heading.de} ${partner.hero.headingAccent.de}`,
+    description: `${partner.hero.date.de}. ${partner.hero.description.de}`
+  }
+}
 
 export default async function Home() {
   // Render per request, so the build never queries the database
@@ -39,6 +53,18 @@ export default async function Home() {
           <PostEventCTA content={config.cta} />
           <Footer />
         </main>
+      </EventPhaseProvider>
+    )
+  }
+
+  if (config.phase === "partner") {
+    return (
+      <EventPhaseProvider phase="partner">
+        <PartnerLanding
+          content={config.partner}
+          data={await getHomepagePartnerData(config.partner.hero.eventDate)}
+          daysLeft={daysUntil(config.partner.hero.eventDate)}
+        />
       </EventPhaseProvider>
     )
   }
