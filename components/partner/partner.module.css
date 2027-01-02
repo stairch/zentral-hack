@@ -636,11 +636,21 @@ a.logoTile:hover {
   grid-column: span 8;
   grid-row: span 2;
 }
+/* Two photos share the row, a single one fills it */
+.photos figure:first-child:nth-last-child(2),
+.photos figure:nth-child(2):last-child {
+  grid-column: span 6;
+  grid-row: auto;
+}
+.photos figure:only-child {
+  grid-column: span 12;
+}
 .photos img {
   flex: 1;
   width: 100%;
   height: 100%;
   min-height: 0;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
   border-radius: 8px;
 }
@@ -649,9 +659,9 @@ a.logoTile:hover {
   font-size: 15px;
 }
 @media (max-width: 800px) {
-  .photos figure,
-  .photos figure:first-child {
-    grid-column: span 12;
+  .photos {
+    display: flex;
+    flex-direction: column;
   }
 }
 

@@ -22,12 +22,14 @@ export interface PartnerPageData {
   onBoard: PartnerLogo[]
   organisers: PartnerLogo[]
   pastSponsors: PartnerLogo[]
+  // Photos that exist in the gallery, a selected one may have been deleted
+  photoIds: string[]
 }
 
 // CRM data of the partner search homepage. Only published sponsors leave the server.
 // edition: year of the coming event, sponsors of earlier ones are listed separately
 export async function getPartnerPageData(edition: number): Promise<PartnerPageData> {
-  const [packagesResult, organisersResult, sponsorsResult] = await Promise.all([
+  const [packagesResult, organisersResult, sponsorsResult, photosResult] = await Promise.all([
     query(
       `SELECT id::text, name, name_en, short_description, short_description_en, display_order,
               description, description_en, color, benefits, benefits_en, price, price_status
@@ -48,7 +50,8 @@ export async function getPartnerPageData(edition: number): Promise<PartnerPageDa
        WHERE sc.status = 'published' AND sc.logo_url IS NOT NULL AND sc.logo_url <> '' AND sc.edition <= $1
        ORDER BY sp.display_order ASC NULLS LAST, sc.created_at ASC`,
       [edition]
-    )
+    ),
+    query("SELECT id FROM event_photos WHERE category_id IS NULL")
   ])
 
   const packages = PARTNER_TIERS.flatMap(({ step, names }) => {
@@ -92,6 +95,7 @@ export async function getPartnerPageData(edition: number): Promise<PartnerPageDa
     packages,
     onBoard: onlyOnce(sponsorsResult.rows.filter(isNew).map(toSponsorLogo)),
     organisers: onlyOnce(organisers),
-    pastSponsors: onlyOnce(sponsorsResult.rows.filter((row) => !isNew(row)).map(toSponsorLogo))
+    pastSponsors: onlyOnce(sponsorsResult.rows.filter((row) => !isNew(row)).map(toSponsorLogo)),
+    photoIds: photosResult.rows.map((row) => row.id)
   }
 }

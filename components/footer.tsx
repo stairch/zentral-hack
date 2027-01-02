@@ -40,13 +40,11 @@ const footerLinks = {
   },
   partner: {
     de: [
-      { label: "Einblicke", href: "/#insights" },
       { label: "Pakete", href: "/#packages" },
       { label: "Partner", href: "/#partners" },
       { label: "Partner werden", href: "/#contact" }
     ],
     en: [
-      { label: "Insights", href: "/#insights" },
       { label: "Packages", href: "/#packages" },
       { label: "Partners", href: "/#partners" },
       { label: "Become a partner", href: "/#contact" }

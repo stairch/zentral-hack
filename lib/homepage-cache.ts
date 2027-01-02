@@ -23,17 +23,17 @@ export const getHomepagePostEventData = unstable_cache(
 
 const getCachedPartnerData = unstable_cache(
   (edition: number) => getPartnerPageData(edition),
-  ["homepage-partner-data", "v2"],
+  ["homepage-partner-data", "v3"],
   CACHE_OPTIONS
 )
 
-// Without the CRM data the page still works, it then shows neither packages nor logos
+// Without the CRM data the page still works, it then shows no packages, logos or photos
 export async function getHomepagePartnerData(eventDate: string): Promise<PartnerPageData> {
   try {
     return await getCachedPartnerData(editionOfPhase("partner", eventDate))
   } catch (error) {
     console.error("[Homepage] Failed to load partner data:", error)
-    return { packages: [], onBoard: [], organisers: [], pastSponsors: [] }
+    return { packages: [], onBoard: [], organisers: [], pastSponsors: [], photoIds: [] }
   }
 }
 

@@ -20,8 +20,9 @@ const copy = {
       subtitle:
         "Texte rund um Pakete, Logos und Formular. Pakete und Logos selbst verwaltest du unter Sponsoren und Partner-Logos. Ob ein Sponsor als neu oder früher gilt, bestimmt seine Austragung."
     },
-    builtIn: "Standardfoto",
-    photoHint: "Zur Auswahl stehen die Fotos aus Website Content → Rückblick → Galerie.",
+    noPhoto: "Kein Foto",
+    photoHint:
+      "Zur Auswahl stehen die Fotos aus Website Content → Rückblick → Galerie. Ohne ausgewähltes Foto wird der Bereich nicht angezeigt.",
     unsaved: "Ungespeicherte Änderungen",
     german: "Deutsch",
     english: "Englisch",
@@ -39,8 +40,9 @@ const copy = {
       subtitle:
         "Texts around packages, logos and the form. The packages and logos themselves are managed in Sponsors and Partner Logos. The edition of a sponsor decides whether it counts as new or earlier."
     },
-    builtIn: "Default photo",
-    photoHint: "You can choose from the photos in Website Content → Recap → Gallery.",
+    noPhoto: "No photo",
+    photoHint:
+      "You can choose from the photos in Website Content → Recap → Gallery. Areas without a selected photo are not shown.",
     unsaved: "Unsaved changes",
     german: "German",
     english: "English",
@@ -154,7 +156,7 @@ function PhotoPicker({
           aria-pressed={!value}
           onClick={() => onChange("")}
           className={optionClass(!value)}>
-          {text.builtIn}
+          {text.noPhoto}
         </button>
         {photos.map((photo, index) => (
           <button
@@ -190,7 +192,7 @@ export function PartnerContentPage({ section }: { section: Section }) {
         const json = await res.json()
         setPhotos(json.data?.photos ?? [])
       } catch {
-        // The default photos can still be chosen
+        // The picker then only offers "no photo"
       }
     }
     void load()

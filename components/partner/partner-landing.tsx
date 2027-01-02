@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils"
 import { PartnerContact } from "./partner-contact"
 import { PartnerHeader } from "./partner-header"
 import { PartnerJourney } from "./partner-journey"
-import { PartnerPhotos } from "./partner-photos"
+import { PartnerPhotos, WidePhoto } from "./partner-photos"
 import styles from "./partner.module.css"
 
 const copy = {
@@ -127,6 +127,13 @@ export function PartnerLanding({
   const [company, setCompany] = useState("")
   const [interest, setInterest] = useState("")
   const { packages, onBoard, organisers, pastSponsors } = data
+  // Only photos that are selected and still in the gallery
+  const isShown = (photoId: string) => content.photos.enabled && data.photoIds.includes(photoId)
+  const photos = [
+    { id: content.photos.photo1, caption: content.photos.caption1 },
+    { id: content.photos.photo2, caption: content.photos.caption2 },
+    { id: content.photos.photo3, caption: content.photos.caption3 }
+  ].filter((photo) => isShown(photo.id))
   const hasLogos = onBoard.length + organisers.length + pastSponsors.length > 0
 
   return (
@@ -138,7 +145,7 @@ export function PartnerLanding({
         <PartnerHeader
           headerRef={headerRef}
           notice={localize(content.journey.notice, language)}
-          showInsights={content.photos.enabled}
+          showInsights={photos.length > 0}
           showPackages={packages.length > 0}
           showPartners={hasLogos}
         />
@@ -158,7 +165,8 @@ export function PartnerLanding({
           {packages.length > 0 && (
             <Packages content={content.closing} packages={packages} onSelect={setInterest} />
           )}
-          {content.photos.enabled && <PartnerPhotos content={content.photos} />}
+          {isShown(content.photos.widePhoto) && <WidePhoto content={content.photos} />}
+          {photos.length > 0 && <PartnerPhotos heading={content.photos.heading} photos={photos} />}
           {hasLogos && (
             <div className={cn(styles.band, styles.lilac)} id="partners">
               <LogoGroup id="on-board" heading={content.closing.onBoardHeading} logos={onBoard} />

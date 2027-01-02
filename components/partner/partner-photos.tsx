@@ -1,31 +1,17 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import Image, { type StaticImageData } from "next/image"
+import { useEffect, useRef } from "react"
+import Image from "next/image"
 import { useLanguage } from "@/lib/language-context"
-import { eventPhotoSrc, localize } from "@/lib/event-phase"
+import { eventPhotoSrc, localize, type LocalizedText } from "@/lib/event-phase"
 import { type PartnerContent } from "@/lib/partner-content"
 import { cn } from "@/lib/utils"
-import auditorium from "@/assets/partner/auditorium.jpg"
-import work from "@/assets/partner/work.jpg"
-import reception from "@/assets/partner/reception.jpg"
-import studio from "@/assets/partner/studio.jpg"
 import { useReducedMotion } from "./use-reduced-motion"
 import styles from "./partner.module.css"
 
-// Gallery photo chosen in the admin panel, or the built-in one if none is set or it was deleted
-function Photo({ photoId, fallback, alt }: { photoId: string; fallback: StaticImageData; alt: string }) {
-  const [failedId, setFailedId] = useState<string | null>(null)
-  const src = photoId && photoId !== failedId ? eventPhotoSrc(photoId) : fallback
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      width={fallback.width}
-      height={fallback.height}
-      onError={() => setFailedId(photoId)}
-    />
-  )
+// The size only reserves space while loading, the stylesheet crops the photo
+function Photo({ photoId, alt }: { photoId: string; alt: string }) {
+  return <Image src={eventPhotoSrc(photoId)} alt={alt} width={1800} height={1200} />
 }
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
@@ -35,7 +21,7 @@ const smooth = (value: number) => {
 }
 
 // Photo that grows to the full width while scrolling
-function WidePhoto({ content }: { content: PartnerContent["photos"] }) {
+export function WidePhoto({ content }: { content: PartnerContent["photos"] }) {
   const { language } = useLanguage()
   const reducedMotion = useReducedMotion()
   const sectionRef = useRef<HTMLElement>(null)
@@ -90,7 +76,7 @@ function WidePhoto({ content }: { content: PartnerContent["photos"] }) {
     <section ref={sectionRef} className={styles.wide} aria-labelledby="wide-heading">
       <div className={styles.wideStage}>
         <figure>
-          <Photo photoId={content.widePhoto} fallback={auditorium} alt={description || heading} />
+          <Photo photoId={content.widePhoto} alt={description || heading} />
           <figcaption>
             <h2 id="wide-heading">{heading}</h2>
             <p>{description}</p>
@@ -101,28 +87,26 @@ function WidePhoto({ content }: { content: PartnerContent["photos"] }) {
   )
 }
 
-export function PartnerPhotos({ content }: { content: PartnerContent["photos"] }) {
+export function PartnerPhotos({
+  heading,
+  photos
+}: {
+  heading: LocalizedText
+  photos: { id: string; caption: LocalizedText }[]
+}) {
   const { language } = useLanguage()
-  const photos = [
-    { id: content.photo1, caption: localize(content.caption1, language), fallback: work },
-    { id: content.photo2, caption: localize(content.caption2, language), fallback: reception },
-    { id: content.photo3, caption: localize(content.caption3, language), fallback: studio }
-  ]
 
   return (
-    <>
-      <WidePhoto content={content} />
-      <section className={cn(styles.band, styles.white)} id="insights" aria-labelledby="insights-heading">
-        <h2 id="insights-heading">{localize(content.heading, language)}</h2>
-        <div className={styles.photos}>
-          {photos.map((photo, index) => (
-            <figure key={index}>
-              <Photo photoId={photo.id} fallback={photo.fallback} alt={photo.caption} />
-              <figcaption>{photo.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      </section>
-    </>
+    <section className={cn(styles.band, styles.white)} id="insights" aria-labelledby="insights-heading">
+      <h2 id="insights-heading">{localize(heading, language)}</h2>
+      <div className={styles.photos}>
+        {photos.map((photo, index) => (
+          <figure key={index}>
+            <Photo photoId={photo.id} alt={localize(photo.caption, language)} />
+            <figcaption>{localize(photo.caption, language)}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
   )
 }

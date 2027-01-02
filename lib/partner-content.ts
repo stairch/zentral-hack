@@ -29,7 +29,7 @@ export interface PartnerContent {
     summitHeading: LocalizedText
     summitDescription: LocalizedText
   }
-  // Photo fields hold the id of a gallery photo, empty = built-in photo
+  // Photo fields hold the id of a gallery photo, empty = no photo
   photos: {
     enabled: boolean
     widePhoto: string
